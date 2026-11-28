@@ -29,3 +29,7 @@ gate:
 
 archi:
   # sources: src/:config.yaml:CLAUDE.md
+
+# night:
+#   command: ''
+#   unit_timeout: 90m
