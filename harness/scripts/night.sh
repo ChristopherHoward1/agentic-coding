@@ -36,17 +36,21 @@ night_command=$(config_value command)
 unit_timeout=$(config_value unit_timeout)
 unit_timeout=${unit_timeout:-90m}
 [[ -n $night_command ]] || refuse 'night.command is empty'
+eligibility() {
+  local slug=$1 state parent
+  [[ $slug =~ ^[a-z0-9-]+$ ]] || { echo "invalid slug: $slug"; return 1; }
+  state=$(bash "$HERE/state.sh" "$slug") || { echo "cannot read state: $slug"; return 1; }
+  grep -qx 'stage: implement' <<<"$state" || { echo "$slug is not at implement"; return 1; }
+  ! git cat-file -e "HEAD:work/$slug/plan.md" 2>/dev/null || { echo "$slug plan is tracked"; return 1; }
+  parent=$(stack_parent "$slug") || { echo "cannot read stack: $slug"; return 1; }
+  [[ -z $parent ]] || { echo "$slug is stacked"; return 1; }
+  [[ ! -e work/$slug/.decision.md ]] || { echo "$slug has a pending decision"; return 1; }
+}
 seen=" "
 for slug in "$@"; do
   [[ $seen != *" $slug "* ]] || refuse "duplicate slug: $slug"
   seen+="$slug "
-  [[ $slug =~ ^[a-z0-9-]+$ ]] || refuse "invalid slug: $slug"
-  state=$(bash "$HERE/state.sh" "$slug") || refuse "cannot read state: $slug"
-  grep -qx 'stage: implement' <<<"$state" || refuse "$slug is not at implement"
-  ! git cat-file -e "HEAD:work/$slug/plan.md" 2>/dev/null || refuse "$slug plan is tracked"
-  parent=$(stack_parent "$slug") || refuse "cannot read stack: $slug"
-  [[ -z $parent ]] || refuse "$slug is stacked"
-  [[ ! -e work/$slug/.decision.md ]] || refuse "$slug has a pending decision"
+  reason=$(eligibility "$slug") || refuse "$reason"
 done
 if $dry; then printf '%s\n' "$@"; exit 0; fi
 base="$HARNESS_HOME/night/${PRIMARY_ROOT##*/}"
@@ -73,25 +77,43 @@ precheck() {
   [[ -z $ahead ]] || return 1
 }
 snapshot_remotes() {
-  local remote
+  local remote urls url
   for remote in $(git remote); do
-    printf 'remote: %s\n' "$remote"
-    git ls-remote --heads --tags "$remote" || return 1
+    urls=$( { git remote get-url --all "$remote" && git remote get-url --push --all "$remote"; } | LC_ALL=C sort -u) || return 1
+    while IFS= read -r url; do
+      printf 'remote: %s url: %s\n' "$remote" "$url"
+      git ls-remote --heads --tags "$url" || return 1
+    done <<< "$urls"
   done
 }
+timeout_pid=''
+interrupt() {
+  trap '' INT TERM
+  if [[ -n $timeout_pid ]]; then kill -TERM "$timeout_pid" 2>/dev/null || :; wait "$timeout_pid" 2>/dev/null || :; fi
+  abort 'interrupted'
+}
+trap interrupt INT TERM
 if ! git fetch >&2 || ! git pull --ff-only >&2; then abort 'sync failed'; fi
 for slug in "$@"; do
   precheck || abort 'primary checkout failed precheck'
+  if ! reason=$(eligibility "$slug"); then
+    printf '%s: skipped (%s)\n' "$slug" "$reason" >> "$digest"
+    continue
+  fi
   snapshot_remotes > "$logdir/remotes.before" || abort 'remote snapshot failed'
   git tag -l | LC_ALL=C sort > "$logdir/tags.before" || abort 'tag snapshot failed'
   decision_path="$PRIMARY_ROOT/work/$slug/.decision.md"
   # Slugs and paths are substituted literally rather than interpreted by sed.
   NIGHT_SLUG="$slug" NIGHT_PATH="$decision_path" awk 'BEGIN {slug=ENVIRON["NIGHT_SLUG"]; path=ENVIRON["NIGHT_PATH"]} function replace(s, needle, value, i) { while ((i=index(s,needle))) s=substr(s,1,i-1) value substr(s,i+length(needle)); return s } {print replace(replace($0,"{{SLUG}}",slug),"{{DECISION_PATH}}",path)}' "$HERE/lib/night-prompt.md" > "$logdir/prompt"
   rc=0
-  timeout -k 60s "$unit_timeout" bash -c "$night_command" < "$logdir/prompt" > "$logdir/$slug.log" 2>&1 || rc=$?
+  timeout -k 60s "$unit_timeout" bash -c "$night_command" < "$logdir/prompt" > "$logdir/$slug.log" 2>&1 &
+  timeout_pid=$!
+  wait "$timeout_pid" || rc=$?
+  timeout_pid=''
   snapshot_remotes > "$logdir/remotes.after" || abort 'remote snapshot failed'
   if ! cmp -s "$logdir/remotes.before" "$logdir/remotes.after"; then
     echo "$slug: remote changed" >> "$digest"
+    attention=$((attention+1))
     abort 'remote changed'
   fi
   git tag -l | LC_ALL=C sort > "$logdir/tags.after" || abort 'tag snapshot failed'

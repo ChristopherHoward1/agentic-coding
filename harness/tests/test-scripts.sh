@@ -2235,7 +2235,7 @@ check "tag-after-merge refuses when origin/main advanced past the release" bash 
 "
 
 # --- install.sh uses only disposable home directories, never the real Claude config.
-# shellcheck disable=SC2016,SC2317,SC2329 # Fixture strings are literal; invoked indirectly by check.
+# shellcheck disable=SC2317,SC2329 # Fixture strings are literal; invoked indirectly by check.
 test_install() (
   local mode="$1" home_dir cfg entry target before valid=1 original_root=$ROOT
   local install_root
@@ -3311,6 +3311,19 @@ STUB
       set -- a ;;
     tag) printf '#!/usr/bin/env bash\ngit tag unwanted 2>/dev/null || :\n' > "$tmp/stub"; set -- a b ;;
     local-commit) printf '#!/usr/bin/env bash\nprintf changed >> config.yaml\ngit add config.yaml\ngit commit -qm local\n' > "$tmp/stub"; set -- a b ;;
+    push-url) git init -q --bare "$tmp/push.git"; git remote set-url --push origin "$tmp/push.git"; printf '#!/usr/bin/env bash\ngit push origin HEAD:refs/heads/unwanted\n' > "$tmp/stub"; set -- a b ;;
+    revalidate)
+      git clone -q "$tmp/origin.git" "$tmp/other" 2>/dev/null
+      git -C "$tmp/other" checkout -q main
+      mkdir -p "$tmp/other/work/b"
+      cp work/b/plan.md "$tmp/other/work/b/plan.md"
+      git -C "$tmp/other" add work/b/plan.md
+      git -C "$tmp/other" commit -qm shipped
+      git fetch -q "$tmp/other" main
+      advanced=$(git rev-parse FETCH_HEAD)
+      printf '#!/usr/bin/env bash\nrm work/b/plan.md\ngit update-ref refs/remotes/origin/main %s\ngit merge -q --ff-only origin/main\n' "$advanced" > "$tmp/stub"; set -- a b ;;
+    quoted) printf '#!/usr/bin/env bash\nprintf "%%s %%s" "$FOO" "$1" > "%s/seen"\n' "$tmp" > "$tmp/stub"; printf "night:\n  command: 'FOO=bar %s arg'\n" "$tmp/stub" > config.yaml; git add config.yaml; git commit -qm quoted; git push -q origin main; set -- a ;;
+    interrupt) printf '#!/usr/bin/env bash\necho $$ > "%s/pid"\nexec sleep 60\n' "$tmp" > "$tmp/stub"; set -- a b ;;
     remote) printf '#!/usr/bin/env bash\ngit push origin HEAD:refs/heads/unwanted\n' > "$tmp/stub"; set -- a b ;;
     unapproved) printf 'pending\n' > work/a/plan.md; set -- a ;;
     stacked) printf 'Stacked on: b\n' >> work/a/plan.md; set -- a ;;
@@ -3325,7 +3338,17 @@ STUB
     resolve-fail) cd "$tmp" || exit 1; set -- a ;;
     run) set -- a ;;
   esac
-  out=$(bash "$ROOT/harness/scripts/night.sh" "$@" 2>/dev/null) || rc=$?
+  if [[ $scenario == interrupt ]]; then
+    bash "$ROOT/harness/scripts/night.sh" "$@" > "$tmp/out" 2>/dev/null &
+    night_pid=$!
+    for ((i=0; i<200; i++)); do [[ ! -f $tmp/pid ]] || break; sleep 0.05; done
+    [[ -f $tmp/pid ]] || { kill "$night_pid"; exit 1; }
+    kill -TERM "$night_pid"
+    wait "$night_pid" || rc=$?
+    out=$(cat "$tmp/out")
+  else
+    out=$(bash "$ROOT/harness/scripts/night.sh" "$@" 2>/dev/null) || rc=$?
+  fi
   case "$scenario" in
     dry) [[ $rc == 0 && $out == $'a\nb' && ! -e $HARNESS_HOME/night/repo/.lock && ! -e work/a/.decision.md ]] ;;
     archi-stale) [[ $rc == 0 && $out == *'a: needs attention (archi stale)'* ]] ;;
@@ -3339,7 +3362,10 @@ STUB
     fast-forward) [[ $rc == 0 && $out != *'aborted:'* && $(git rev-parse main) == "$advanced" ]] ;;
     dirty-after|branch-after|local-last|sync-fail) [[ $rc == 1 && $out == *'aborted:'* && ! -e $HARNESS_HOME/night/repo/.lock ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 && { [[ $scenario != sync-fail ]] || { [[ $out == *'aborted: sync failed'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/a.log >/dev/null 2>&1; }; } ;;
     local-commit) [[ $rc == 1 && $out == *'aborted:'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
-    remote) [[ $rc == 1 && $out == *'a: remote changed'* && $out == *'ready for /4-release: '* && $out == *'needs decision: '* && $out == *'needs attention: '* && $out == *'digest: '* && ! -e $HARNESS_HOME/night/repo/.lock ]] && grep -q 'remote changed' "$HARNESS_HOME"/night/repo/*/digest.md && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
+    quoted) [[ $rc == 0 && $(cat "$tmp/seen") == 'bar arg' ]] ;;
+    revalidate) [[ $rc == 0 && $out == *'b: skipped ('* && $out == *'b plan is tracked'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
+    interrupt) [[ $rc == 1 && $out == *'aborted: interrupted'* && ! -e $HARNESS_HOME/night/repo/.lock ]] && ! kill -0 "$(cat "$tmp/pid")" 2>/dev/null && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
+    remote|push-url) [[ $rc == 1 && $out == *'a: remote changed'* && $out == *'ready for /4-release: '* && $out == *'needs decision: '* && $out == *'needs attention: 1'* && $out == *'digest: '* && ! -e $HARNESS_HOME/night/repo/.lock ]] && grep -q 'remote changed' "$HARNESS_HOME"/night/repo/*/digest.md && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
     run) [[ $rc == 0 && $out == *'a: needs decision'* && $out == *'ready for /4-release: 0'* && $out == *'needs decision: 1'* && $out == *'needs attention: 0'* && $out == *'digest: '* && -f work/a/.decision.md && ! -e $HARNESS_HOME/night/repo/.lock ]] || exit 1
       grep -q 'a: needs decision' "$HARNESS_HOME"/night/repo/*/digest.md && [[ $(git status --porcelain) == '?? work/' ]] && grep -Fxq "Decision file: $repo/work/a/.decision.md" "$HARNESS_HOME"/night/repo/*/prompt ;;
     invalid) [[ $rc == 2 && $out == 'refused: invalid slug: ../bad' ]] ;;
@@ -3347,7 +3373,7 @@ STUB
     *) [[ $rc == 2 && $out == 'refused: '?* && ( ! -e work/a/.decision.md || $scenario == decision ) ]] && { [[ $scenario != lock ]] || [[ $out == *"$HARNESS_HOME/night/repo/.lock"* ]]; } ;;
   esac
 )
-for scenario in no-slugs invalid duplicate resolve-fail tracked registry worktree unapproved stacked decision dirty branch lock integration empty no-timeout dry run decision-worktree ready archi-stale timeout tag release-commit local-commit local-last fast-forward sync-fail dirty-after branch-after remote pull-ref; do
+for scenario in no-slugs invalid duplicate resolve-fail tracked registry worktree unapproved stacked decision dirty branch lock integration empty no-timeout dry run decision-worktree ready archi-stale timeout tag release-commit local-commit local-last fast-forward sync-fail dirty-after branch-after remote push-url revalidate interrupt quoted pull-ref; do
   check "night $scenario" night_case "$scenario"
 done
 
