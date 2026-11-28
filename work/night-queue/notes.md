@@ -66,3 +66,23 @@ Updated [test-scripts.sh](/Users/cboyfly/Documents/repos/agentic-coding-worktree
 Mutation checks caught removals or inversions of the tested input refusals, remote/tag/release/decision/ready classifications, checkout prechecks, and sync-failure guard. The script was restored and verified byte-for-byte after each mutation. Operational error guards for failed state reads, snapshots, directory creation, and release-log inspection were not mutation-tested.
 
 The plan’s non-hermetic real-session check remains assigned to the orchestrator; it was outside this pass. No other scope was changed.
+
+## Demo (orchestrator, exit 0)
+
+```
+demo-unit
+Already up to date.
+ready for /4-release: 0
+needs decision: 1
+needs attention: 0
+demo-unit: needs decision
+digest: /var/folders/y6/cqq_kqw13z58pgr6c9f3fzdm0000gn/T/tmp.szuPR1rcyH/home/night/repo/2026-11-28-130317/digest.md
+demo-unit: needs decision
+Question: which schema?
+Recommended: v2
+Blocked: migration
+refused: demo-unit has a pending decision
+refused: demo-unit has a pending decision
+exit=2
+?? work/
+```
