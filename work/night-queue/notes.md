@@ -107,3 +107,23 @@ Validation:
 ## Followup 3 (review round 2) — implementer summary
 
 Remote snapshots now include distinct fetch and push URLs; units are revalidated before dispatch and skipped if ineligible; interrupts terminate the session, record the abort, and release the lock. Remote changes count as needs attention. The unrelated SC2016 suppression was removed. Mutation checks failed as expected with protections removed. Implementer-reported gate: 410 script tests + 6 publish tests passing.
+
+## Demo after followup 3 (exit 0)
+
+```
+demo-unit
+Already up to date.
+ready for /4-release: 0
+needs decision: 1
+needs attention: 0
+demo-unit: needs decision
+digest: /var/folders/y6/cqq_kqw13z58pgr6c9f3fzdm0000gn/T/tmp.mgH6P9whSn/home/night/repo/2026-11-28-165801/digest.md
+demo-unit: needs decision
+Question: which schema?
+Recommended: v2
+Blocked: migration
+refused: demo-unit has a pending decision
+refused: demo-unit has a pending decision
+exit=2
+?? work/
+```
