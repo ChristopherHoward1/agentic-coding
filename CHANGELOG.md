@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.11.9] - 2026-11-28
+
+- `harness night <slug>...` runs approved units through `/2-implement` and `/3-review` unattended. It stops before release, records the questions it needs answered in `.decision.md`, checks that nothing was pushed or tagged, and prints a summary to pipe to a notifier.
+- Confirm-delta: none
+
 ## [2026.11.8] - 2026-11-27
 
 - Ships three small fixes that close the open MEDIUM notebook-gate and pr-release deferrals. `data-contract.sh` fails a CSV row with more fields than its header, whatever `extra_columns` says and however far past the `DATA_CONTRACT_SCAN_ROWS` type-check limit it sits; only the first such row is reported. `harness release` builds `pr.md` from the plan's Goal and Acceptance criteria without stopping at a `## ` line inside a fenced block. `/3-review` re-captures the reviewed SHA every round, and a new test pins `nb-exec`'s `TMPDIR` trailing-slash handling.
