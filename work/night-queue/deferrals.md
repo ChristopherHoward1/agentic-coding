@@ -1,0 +1,3 @@
+# Accepted deferrals — night-queue
+
+- **Real-session check incomplete (codex round 2, MEDIUM).** Raised: the in-session probe did not demonstrate a foreground 660s command surviving, and the session declined the `git -C` push rather than showing which layer blocks it. Deferred because: Claude Code's foreground-sleep guard blocks `sleep 660` inside a session, so this cannot be observed from a probe; the push blocks were verified directly against the configured env (pushInsteadOf + GH_TOKEN=invalid + disallowedTools), and the queue's remote-snapshot abort is the mechanical backstop. Lands: the Owner's first real `harness night` run, reported in the /3-review handoff.
