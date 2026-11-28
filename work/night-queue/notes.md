@@ -103,3 +103,7 @@ Validation:
 
 - Under the final env: `git fetch origin` OK; `git push --dry-run origin HEAD` -> `fatal: '/nonexistent/no-pushChristopherHoward1/agentic-coding.git' does not appear to be a git repository`.
 - Gate green (406 + 6); archi-fresh wt/night-queue fresh; demo exit 0.
+
+## Followup 3 (review round 2) — implementer summary
+
+Remote snapshots now include distinct fetch and push URLs; units are revalidated before dispatch and skipped if ineligible; interrupts terminate the session, record the abort, and release the lock. Remote changes count as needs attention. The unrelated SC2016 suppression was removed. Mutation checks failed as expected with protections removed. Implementer-reported gate: 410 script tests + 6 publish tests passing.
