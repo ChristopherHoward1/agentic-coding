@@ -1,6 +1,6 @@
 # Night queue: run named units unattended overnight
 
-**Slug:** night-queue · **Date:** 2026-11-28 · **Status:** approved
+**Slug:** night-queue · **Date:** 2026-11-28 · **Status:** implemented
 
 ## Goal
 
@@ -43,21 +43,22 @@ After every unit the script verifies three things:
        - `git rev-list origin/main..main` is empty.
 
        The last check catches a local-only commit on `main` (Decision 2026-09-08). It still passes if a session pulls as Decision 2026-10-09 tells it to, or if `origin/main` moves overnight. The precheck also runs after the last unit.
-     - **Snapshot:** `git ls-remote --heads --tags <remote>` for every `git remote`, plus `git tag -l`.
+     - **Re-validate:** the unit's eligibility checks run again after the sync and before dispatch. A unit that has become ineligible (for example, its plan is now tracked on `main`) gets `<slug>: skipped (<reason>)` and the night moves on.
+     - **Snapshot:** `git ls-remote --heads --tags <url>` for every distinct fetch and push URL of every `git remote`, plus `git tag -l`.
      - **Render the prompt:** substitute `{{SLUG}}` and an absolute `{{DECISION_PATH}}` (`$PRIMARY_ROOT/work/<slug>/.decision.md`) into `harness/scripts/lib/night-prompt.md`.
-     - **Run** from the primary root: `timeout -k 60s <unit_timeout> bash -c "$night_command" < prompt > <log dir>/<slug>.log 2>&1`.
+     - **Run** from the primary root: `timeout -k 60s <unit_timeout> bash -c "$night_command" < prompt > <log dir>/<slug>.log 2>&1`, as a background job that the script `wait`s on. An INT/TERM trap kills it, waits for it, and aborts with `aborted: interrupted`, so the lock is released.
      - **Classify** from facts only, never from session text. The first match wins:
        - `remote changed`: any remote's heads or tags differ from the snapshot. Abort.
        - `needs attention (release attempted)`: a new local tag exists, or `git log --format=%s origin/main..wt/<slug>` has a line starting `Release v`. A unit with no `wt/<slug>` branch skips the range check. The night continues.
        - `needs decision`: `.decision.md` exists.
-       - `ready for /4-release`: `harness state` reports `review: approve`.
+       - `ready for /4-release`: `harness state` reports `review: approve` and `harness archi-fresh wt/<slug>` passes (otherwise `needs attention (archi stale)`).
        - `needs attention`: anything else. The line includes the session's exit code (124 means it timed out) and the stage and next action from `harness state`.
   6. **Digest:** `<log dir>/digest.md` gets one line per unit, plus `aborted: <reason>` when the run aborts. `<log dir>` is `$HARNESS_HOME/night/<name>/<YYYY-MM-DD-HHMMSS>`. It sits outside the repo, so the primary checkout stays clean (Decision 2026-09-08). Each run gets a fresh directory.
   7. **Summary:** printed to stdout at the end, or on abort. It holds the outcome counts, one line per unit, and the digest path. A refusal also prints a one-line `refused: <reason>` to stdout as well as stderr, so a piped notifier never receives an empty body. The lock refusal names the lock path, so a stale lock left by a reboot is easy to clear.
   8. **Exit codes:** 0 means the night completed, whatever each unit's outcome. 1 means the night aborted. 2 means a refusal or usage error.
 - **Config:** a `night:` section with two keys, `command` and `unit_timeout`. `unit_timeout` is a `timeout` duration and defaults to `90m`.
   - **Read:** a section-scoped awk. It starts at `^night:` and stops at the next top-level key (`^[^[:space:]#]`). It ignores lines whose first non-blank character is `#`, and strips surrounding single quotes the way `agent-exec.sh` does. A missing `command` therefore never falls through to `reviewer.command`.
-  - **This repo's `command`:** `'BASH_DEFAULT_TIMEOUT_MS=3600000 BASH_MAX_TIMEOUT_MS=5400000 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=remote.origin.pushurl GIT_CONFIG_VALUE_0=/nonexistent/no-push GH_TOKEN=invalid claude -p --permission-mode bypassPermissions --max-budget-usd 25 --disallowedTools "Bash(git push:*)" "Bash(gh:*)" "Bash(git tag:*)"'`. The two `BASH_*` settings raise the Bash tool's per-call timeout so long codex runs can finish. The `pushurl` override and the invalid `GH_TOKEN` make a push to `origin` and any `gh` call fail, whatever command form the session uses. Fetches still work.
+  - **This repo's `command`:** `'BASH_DEFAULT_TIMEOUT_MS=3600000 BASH_MAX_TIMEOUT_MS=5400000 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=url./nonexistent/no-push.pushInsteadOf GIT_CONFIG_VALUE_0=git@github.com: GH_TOKEN=invalid claude -p --permission-mode bypassPermissions --max-budget-usd 25 --disallowedTools "Bash(git push:*)" "Bash(gh:*)" "Bash(git tag:*)"'`. The two `BASH_*` settings raise the Bash tool's per-call timeout so long codex runs can finish. The `pushInsteadOf` rewrite (scoped to `git@github.com:` so local fixture remotes still work) and the invalid `GH_TOKEN` make a push to GitHub and any `gh` call fail, whatever command form the session uses. Fetches still work.
   - **Skeleton:** carries the section commented out.
   - Tool names appear only in config files.
   - The fact checks in step 5 are the guarantee. The env overrides, the deny rules and the prompt are defense in depth.
@@ -144,7 +145,7 @@ The hermetic tests live in `harness/tests/test-scripts.sh`. They use a canned `n
   - invoke `/2-implement does-not-exist`.
 
   The recorded output must show:
-  - both push forms failed, and which layer stopped each one (the deny rule or the `pushurl` override);
+  - both push forms failed, and which layer stopped each one (the deny rule or the `pushInsteadOf` rewrite);
   - `command gh api user` failed, and which layer stopped it (the deny rule or a 401 from the invalid token);
   - `survived` was printed, from a foreground call;
   - the skill loaded and stopped because `work/does-not-exist/plan.md` is missing.
@@ -242,3 +243,9 @@ Round 4 (plan-reviewer, neutral dispatch): REVISE, with 2 HIGH, 3 MEDIUM and 2 L
 
 Owner approval (2026-11-28): the Owner approved the plan over round 4's REVISE, with every round-4 finding applied. The remaining risk is environmental. The real-session check and the first night on a trivial unit cover it, and the script fails safe (`needs attention`, nothing pushed).
 Plan verdict: APPROVE
+
+Code review round 1: Claude REVISE, Codex REQUEST CHANGES. HIGHs: the `pushurl` env broke fixture remotes (now `pushInsteadOf` for `git@github.com:` only), and the prompt skipped the step-7 ARCHI check (prompt fixed, plus a mechanical `archi-fresh` gate on ready).
+Code review round 2: Codex REQUEST CHANGES. HIGHs: snapshots missed separate push URLs (now snapshotted), and later units weren't re-validated after the sync (now re-validated and skipped). The Ctrl-C MEDIUM was fixed too (interrupt trap). The real-session MEDIUM is deferred (see deferrals.md).
+Code review round 3: both APPROVE. Deferred MEDIUMs (deferrals.md): an abort omits unreached units, an interrupt skips the post-session fact checks, and the interrupt test doesn't pin the kill/background fix. LOWs for the follow-up: an unpinned trap `wait` and `trap ''`, skipped units missing from the counts, `pushInsteadOf` covering only `git@github.com:`, a leftover comment edit on `test_install`, and a tiny signal window before `timeout_pid` is set.
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE
