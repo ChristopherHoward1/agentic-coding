@@ -3214,8 +3214,9 @@ check 'data-contract wide-twice' bash -c 'err=$(contract_case wide-twice 2>&1 >/
 check 'data-contract reports both contracts' bash -c 'err=$(contract_case both 2>&1 >/dev/null); s=$?; [[ $s -eq 1 ]] || exit 1; grep -q a.json <<<"$err" || exit 1; grep -q b.json <<<"$err"'
 
 # --- night queue: isolated repository and canned session
+# shellcheck disable=SC2317,SC2329 # Invoked indirectly by check.
 night_case() (
-  local scenario=$1 tmp repo out rc=0
+  local scenario=$1 tmp repo out advanced rc=0
   tmp=$(mktemp -d) || exit 1
   trap 'rm -rf "$tmp"' EXIT
   export HARNESS_HOME="$tmp/home"
@@ -3223,8 +3224,8 @@ night_case() (
   export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.invalid
   git init -q --bare "$tmp/origin.git" || exit 1
   git init -q -b main "$tmp/repo" || exit 1
-  repo=$tmp/repo
-  cd "$repo" || exit 1
+  cd "$tmp/repo" || exit 1
+  repo=$(pwd -P)
   git remote add origin "$tmp/origin.git"
   cat > "$tmp/stub" <<'STUB'
 #!/usr/bin/env bash
@@ -3238,6 +3239,7 @@ STUB
   printf 'Plan verdict: APPROVE\n' | tee work/a/plan.md > work/b/plan.md
   case "$scenario" in
     no-slugs) set -- ;;
+    invalid) set -- "../bad" ;;
     tracked) git add work/a/plan.md; git commit -qm shipped; set -- a ;;
     registry) mkdir -p "$HARNESS_HOME/projects/test"; printf 'root=%s\n' "$repo" > "$HARNESS_HOME/projects/test/project"; set -- a ;;
     worktree) git worktree add -qb other "$tmp/linked"; cd "$tmp/linked" || exit 1; set -- a ;;
@@ -3255,7 +3257,52 @@ mkdir -p "work/$slug"
 git show "wt/$slug:work/$slug/plan.md" > "work/$slug/plan.md"
 STUB
       set -- a ;;
-    tag) printf '#!/usr/bin/env bash\ngit tag unwanted\n' > "$tmp/stub"; set -- a ;;
+    no-timeout)
+      mkdir "$tmp/bin"
+      for dir in ${PATH//:/ }; do
+        for tool in "$dir"/*; do
+          [[ -x $tool && ! -d $tool && ${tool##*/} != timeout && ! -e $tmp/bin/${tool##*/} ]] || continue
+          ln -s "$tool" "$tmp/bin/${tool##*/}" 2>/dev/null || :
+        done
+      done
+      export PATH="$tmp/bin"; set -- a ;;
+    decision-worktree) cat > "$tmp/stub" <<STUB
+#!/usr/bin/env bash
+path=\$(sed -n 's/^Decision file: //p')
+bash "$ROOT/harness/scripts/worktree.sh" add a || exit 1
+printf decision > "\$path"
+STUB
+      set -- a ;;
+    pull-ref) printf '#!/usr/bin/env bash\ngit --git-dir="%s/origin.git" update-ref refs/pull/1/head HEAD\n' "$tmp" > "$tmp/stub"; set -- a ;;
+    release-commit) cat > "$tmp/stub" <<'STUB'
+#!/usr/bin/env bash
+path=$(sed -n 's/^Decision file: //p'); slug=${path%/.decision.md}; slug=${slug##*/}
+if [[ $slug == a ]]; then
+  git branch "wt/$slug"
+  git checkout -q "wt/$slug"
+  git commit -q --allow-empty -m 'Release v9.9.9'
+  git commit -q --allow-empty -m 'follow up'
+  git checkout -q main
+fi
+STUB
+      set -- a b ;;
+    branch-after) printf '#!/usr/bin/env bash\ngit checkout -qb other\n' > "$tmp/stub"; set -- a b ;;
+    dirty-after) printf '#!/usr/bin/env bash\nprintf dirty >> config.yaml\n' > "$tmp/stub"; set -- a b ;;
+    local-last) printf '#!/usr/bin/env bash\nprintf changed >> config.yaml\ngit add config.yaml\ngit commit -qm local\n' > "$tmp/stub"; set -- a ;;
+    fast-forward|sync-fail)
+      git clone -q "$tmp/origin.git" "$tmp/other" 2>/dev/null
+      git -C "$tmp/other" checkout -q main
+      git -C "$tmp/other" commit -q --allow-empty -m advanced
+      if [[ $scenario == sync-fail ]]; then
+        git -C "$tmp/other" push -q origin main
+        git commit -q --allow-empty -m local
+      else
+        git fetch -q "$tmp/other" main
+        advanced=$(git rev-parse FETCH_HEAD)
+        printf '#!/usr/bin/env bash\ngit update-ref refs/remotes/origin/main %s\ngit merge -q --ff-only origin/main\n' "$advanced" > "$tmp/stub"
+      fi
+      set -- a ;;
+    tag) printf '#!/usr/bin/env bash\ngit tag unwanted 2>/dev/null || :\n' > "$tmp/stub"; set -- a b ;;
     local-commit) printf '#!/usr/bin/env bash\nprintf changed >> config.yaml\ngit add config.yaml\ngit commit -qm local\n' > "$tmp/stub"; set -- a b ;;
     remote) printf '#!/usr/bin/env bash\ngit push origin HEAD:refs/heads/unwanted\n' > "$tmp/stub"; set -- a b ;;
     unapproved) printf 'pending\n' > work/a/plan.md; set -- a ;;
@@ -3274,15 +3321,23 @@ STUB
     dry) [[ $rc == 0 && $out == $'a\nb' && ! -e $HARNESS_HOME/night/repo/.lock && ! -e work/a/.decision.md ]] ;;
     ready) [[ $rc == 0 && $out == *'a: ready for /4-release'* ]] ;;
     timeout) [[ $rc == 0 && $out == *'needs attention (exit 124;'* ]] ;;
-    tag) [[ $rc == 0 && $out == *'a: needs attention (release attempted)'* ]] ;;
+    tag|release-commit) [[ $rc == 0 && $out == *'a: needs attention (release attempted)'* && $out == *'b: '* ]] && ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
+    decision-worktree) [[ $rc == 0 && $out == *'a: needs decision'* ]] || exit 1
+      bash "$ROOT/harness/scripts/worktree.sh" sync-artifacts a >/dev/null || exit 1
+      [[ -z $(git ls-tree -r wt/a -- work/a/.decision.md) ]] ;;
+    pull-ref) [[ $rc == 0 && $out != *'aborted:'* ]] ;;
+    fast-forward) [[ $rc == 0 && $out != *'aborted:'* && $(git rev-parse main) == "$advanced" ]] ;;
+    dirty-after|branch-after|local-last|sync-fail) [[ $rc == 1 && $out == *'aborted:'* && ! -e $HARNESS_HOME/night/repo/.lock ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 && { [[ $scenario != sync-fail ]] || { [[ $out == *'aborted: sync failed'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/a.log >/dev/null 2>&1; }; } ;;
     local-commit) [[ $rc == 1 && $out == *'aborted:'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
-    remote) [[ $rc == 1 && $out == *'a: remote changed'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
+    remote) [[ $rc == 1 && $out == *'a: remote changed'* && $out == *'ready for /4-release: '* && $out == *'needs decision: '* && $out == *'needs attention: '* && $out == *'digest: '* && ! -e $HARNESS_HOME/night/repo/.lock ]] && grep -q 'remote changed' "$HARNESS_HOME"/night/repo/*/digest.md && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
     run) [[ $rc == 0 && $out == *'a: needs decision'* && -f work/a/.decision.md && ! -e $HARNESS_HOME/night/repo/.lock ]] || exit 1
-      grep -q 'a: needs decision' "$HARNESS_HOME"/night/repo/*/digest.md ;;
-    *) [[ $rc == 2 && $out == refused:* && ! -e work/a/.decision.md || $scenario == decision && $rc == 2 && $out == refused:* ]] ;;
+      grep -q 'a: needs decision' "$HARNESS_HOME"/night/repo/*/digest.md && [[ $(git status --porcelain) == '?? work/' ]] && grep -Fxq "Decision file: $repo/work/a/.decision.md" "$HARNESS_HOME"/night/repo/*/prompt ;;
+    invalid) [[ $rc == 2 && $out == 'refused: invalid slug: ../bad' ]] ;;
+    registry) [[ $rc == 2 && $out == 'refused: registry mode is not supported' && ! -e work/a/.decision.md ]] ;;
+    *) [[ $rc == 2 && $out == 'refused: '?* && ( ! -e work/a/.decision.md || $scenario == decision ) ]] && { [[ $scenario != lock ]] || [[ $out == *"$HARNESS_HOME/night/repo/.lock"* ]]; } ;;
   esac
 )
-for scenario in no-slugs tracked registry worktree unapproved stacked decision dirty branch lock integration empty dry run ready timeout tag local-commit remote; do
+for scenario in no-slugs invalid tracked registry worktree unapproved stacked decision dirty branch lock integration empty no-timeout dry run decision-worktree ready timeout tag release-commit local-commit local-last fast-forward sync-fail dirty-after branch-after remote pull-ref; do
   check "night $scenario" night_case "$scenario"
 done
 
