@@ -158,10 +158,10 @@ harness/tests/       smoke suite for the shell layer
 Configure `night.command` in `config.yaml`, then run from the primary checkout:
 
 ```sh
-caffeinate -i harness night a b 2>&1 | curl -s -d @- https://ntfy.sh/<topic>
+caffeinate -i harness night a b 2>/dev/null | curl -s -d @- https://ntfy.sh/<topic>
 ```
 
-Cron is not supported yet because macOS privacy protection, SSH agent access, and Keychain login prevent unattended startup.
+Diagnostics go to stderr. Cron is not supported yet because macOS privacy protection, SSH agent access, and Keychain login prevent unattended startup.
 
 ## Requirements
 

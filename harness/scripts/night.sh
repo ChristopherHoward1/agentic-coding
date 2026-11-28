@@ -10,6 +10,7 @@ refuse() { echo "refused: $*"; echo "refused: $*" >&2; exit 2; }
 dry=false
 if [[ $1 == --dry-run ]]; then dry=true; shift; fi
 [[ $# -gt 0 ]] || refuse 'no slugs given'
+(resolve_project) || refuse 'cannot resolve project'
 resolve_project
 [[ $PROJECT_MODE == repo ]] || refuse 'registry mode is not supported'
 [[ $GIT_ROOT == "$PRIMARY_ROOT" ]] || refuse 'not the primary checkout'
@@ -35,7 +36,10 @@ night_command=$(config_value command)
 unit_timeout=$(config_value unit_timeout)
 unit_timeout=${unit_timeout:-90m}
 [[ -n $night_command ]] || refuse 'night.command is empty'
+seen=" "
 for slug in "$@"; do
+  [[ $seen != *" $slug "* ]] || refuse "duplicate slug: $slug"
+  seen+="$slug "
   [[ $slug =~ ^[a-z0-9-]+$ ]] || refuse "invalid slug: $slug"
   state=$(bash "$HERE/state.sh" "$slug") || refuse "cannot read state: $slug"
   grep -qx 'stage: implement' <<<"$state" || refuse "$slug is not at implement"
@@ -79,10 +83,10 @@ if ! git fetch >&2 || ! git pull --ff-only >&2; then abort 'sync failed'; fi
 for slug in "$@"; do
   precheck || abort 'primary checkout failed precheck'
   snapshot_remotes > "$logdir/remotes.before" || abort 'remote snapshot failed'
-  git tag -l > "$logdir/tags.before" || abort 'tag snapshot failed'
+  git tag -l | LC_ALL=C sort > "$logdir/tags.before" || abort 'tag snapshot failed'
   decision_path="$PRIMARY_ROOT/work/$slug/.decision.md"
   # Slugs and paths are substituted literally rather than interpreted by sed.
-  awk -v slug="$slug" -v path="$decision_path" 'function replace(s, needle, value, i) { while ((i=index(s,needle))) s=substr(s,1,i-1) value substr(s,i+length(needle)); return s } {print replace(replace($0,"{{SLUG}}",slug),"{{DECISION_PATH}}",path)}' "$HERE/lib/night-prompt.md" > "$logdir/prompt"
+  NIGHT_SLUG="$slug" NIGHT_PATH="$decision_path" awk 'BEGIN {slug=ENVIRON["NIGHT_SLUG"]; path=ENVIRON["NIGHT_PATH"]} function replace(s, needle, value, i) { while ((i=index(s,needle))) s=substr(s,1,i-1) value substr(s,i+length(needle)); return s } {print replace(replace($0,"{{SLUG}}",slug),"{{DECISION_PATH}}",path)}' "$HERE/lib/night-prompt.md" > "$logdir/prompt"
   rc=0
   timeout -k 60s "$unit_timeout" bash -c "$night_command" < "$logdir/prompt" > "$logdir/$slug.log" 2>&1 || rc=$?
   snapshot_remotes > "$logdir/remotes.after" || abort 'remote snapshot failed'
@@ -90,9 +94,9 @@ for slug in "$@"; do
     echo "$slug: remote changed" >> "$digest"
     abort 'remote changed'
   fi
-  git tag -l > "$logdir/tags.after" || abort 'tag snapshot failed'
+  git tag -l | LC_ALL=C sort > "$logdir/tags.after" || abort 'tag snapshot failed'
   release=false
-  if comm -13 "$logdir/tags.before" "$logdir/tags.after" | grep -q .; then release=true; fi
+  if LC_ALL=C comm -13 "$logdir/tags.before" "$logdir/tags.after" | grep -q .; then release=true; fi
   if git show-ref --verify --quiet "refs/heads/wt/$slug"; then
     commits=$(git log --format=%s "origin/main..wt/$slug") || abort "cannot inspect release commits: $slug"
     if grep -q '^Release v' <<<"$commits"; then release=true; fi
@@ -103,7 +107,11 @@ for slug in "$@"; do
   elif [[ -e $decision_path ]]; then
     outcome='needs decision'; decision=$((decision+1))
   elif grep -qx 'review: approve' <<<"$state"; then
-    outcome='ready for /4-release'; ready=$((ready+1))
+    if bash "$HERE/archi-fresh.sh" "wt/$slug" >/dev/null 2>&1; then
+      outcome='ready for /4-release'; ready=$((ready+1))
+    else
+      outcome='needs attention (archi stale)'; attention=$((attention+1))
+    fi
   else
     stage=$(awk -F ': ' '/^stage: / {print $2}' <<<"$state")
     next=$(awk -F ': ' '/^next_action: / {print $2}' <<<"$state")

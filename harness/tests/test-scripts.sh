@@ -2235,7 +2235,7 @@ check "tag-after-merge refuses when origin/main advanced past the release" bash 
 "
 
 # --- install.sh uses only disposable home directories, never the real Claude config.
-# shellcheck disable=SC2317,SC2329 # Invoked indirectly by check.
+# shellcheck disable=SC2016,SC2317,SC2329 # Fixture strings are literal; invoked indirectly by check.
 test_install() (
   local mode="$1" home_dir cfg entry target before valid=1 original_root=$ROOT
   local install_root
@@ -3214,7 +3214,7 @@ check 'data-contract wide-twice' bash -c 'err=$(contract_case wide-twice 2>&1 >/
 check 'data-contract reports both contracts' bash -c 'err=$(contract_case both 2>&1 >/dev/null); s=$?; [[ $s -eq 1 ]] || exit 1; grep -q a.json <<<"$err" || exit 1; grep -q b.json <<<"$err"'
 
 # --- night queue: isolated repository and canned session
-# shellcheck disable=SC2317,SC2329 # Invoked indirectly by check.
+# shellcheck disable=SC2016,SC2317,SC2329 # Fixture strings are literal; invoked indirectly by check.
 night_case() (
   local scenario=$1 tmp repo out advanced rc=0
   tmp=$(mktemp -d) || exit 1
@@ -3234,7 +3234,8 @@ printf 'Question: test\nRecommended: test\nBlocked: test\n' > "$path"
 STUB
   chmod +x "$tmp/stub"
   printf "night:\n  command: '%s'\n  unit_timeout: 1m\n" "$tmp/stub" > config.yaml
-  git add config.yaml && git commit -qm init && git push -qu origin main || exit 1
+  printf "architecture\n" > ARCHI.md
+  git add config.yaml ARCHI.md && git commit -qm init && git push -qu origin main || exit 1
   mkdir -p work/a work/b
   printf 'Plan verdict: APPROVE\n' | tee work/a/plan.md > work/b/plan.md
   case "$scenario" in
@@ -3244,11 +3245,16 @@ STUB
     registry) mkdir -p "$HARNESS_HOME/projects/test"; printf 'root=%s\n' "$repo" > "$HARNESS_HOME/projects/test/project"; set -- a ;;
     worktree) git worktree add -qb other "$tmp/linked"; cd "$tmp/linked" || exit 1; set -- a ;;
     timeout) printf '#!/usr/bin/env bash\nsleep 2\n' > "$tmp/stub"; printf "night:\n  command: '%s'\n  unit_timeout: 1s\n" "$tmp/stub" > config.yaml; git add config.yaml; git commit -qm timeout; git push -q origin main; set -- a ;;
-    ready) cat > "$tmp/stub" <<'STUB'
+    ready|archi-stale) cat > "$tmp/stub" <<'STUB'
 #!/usr/bin/env bash
 path=$(sed -n 's/^Decision file: //p')
 slug=${path%/.decision.md}; slug=${slug##*/}
 git checkout -qb "wt/$slug"
+if [[ ${NIGHT_STALE:-} == 1 ]]; then
+  printf 'changed\n' >> config.yaml
+  git add config.yaml
+  GIT_AUTHOR_DATE='2030-01-01T00:00:00Z' GIT_COMMITTER_DATE='2030-01-01T00:00:00Z' git commit -qm source
+fi
 git add "work/$slug/plan.md"
 printf 'Code-review verdict: APPROVE\nCodex-review verdict: APPROVE\n' >> "work/$slug/plan.md"
 git add "work/$slug/plan.md" && git commit -qm review
@@ -3256,6 +3262,7 @@ git checkout -q main
 mkdir -p "work/$slug"
 git show "wt/$slug:work/$slug/plan.md" > "work/$slug/plan.md"
 STUB
+      [[ $scenario != archi-stale ]] || export NIGHT_STALE=1
       set -- a ;;
     no-timeout)
       mkdir "$tmp/bin"
@@ -3313,12 +3320,15 @@ STUB
     lock) mkdir -p "$HARNESS_HOME/night/repo/.lock"; set -- a ;;
     integration) printf 'integration_branch: dev\n' >> config.yaml; git add config.yaml; git commit -qm config; set -- a ;;
     empty) printf "night:\n  unit_timeout: 1m\nreviewer:\n  command: 'true'\n" > config.yaml; git add config.yaml; git commit -qm config; set -- a ;;
-    dry) set -- --dry-run a b ;;
+    dry) mkdir "$tmp/bin"; printf '#!/usr/bin/env bash\n[[ $1 != pull && $1 != fetch ]] || exit 99\nexec "%s" "$@"\n' "$(command -v git)" > "$tmp/bin/git"; chmod +x "$tmp/bin/git"; export PATH="$tmp/bin:$PATH"; set -- --dry-run a b ;;
+    duplicate) set -- a a ;;
+    resolve-fail) cd "$tmp" || exit 1; set -- a ;;
     run) set -- a ;;
   esac
   out=$(bash "$ROOT/harness/scripts/night.sh" "$@" 2>/dev/null) || rc=$?
   case "$scenario" in
     dry) [[ $rc == 0 && $out == $'a\nb' && ! -e $HARNESS_HOME/night/repo/.lock && ! -e work/a/.decision.md ]] ;;
+    archi-stale) [[ $rc == 0 && $out == *'a: needs attention (archi stale)'* ]] ;;
     ready) [[ $rc == 0 && $out == *'a: ready for /4-release'* ]] ;;
     timeout) [[ $rc == 0 && $out == *'needs attention (exit 124;'* ]] ;;
     tag|release-commit) [[ $rc == 0 && $out == *'a: needs attention (release attempted)'* && $out == *'b: '* ]] && ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
@@ -3330,14 +3340,14 @@ STUB
     dirty-after|branch-after|local-last|sync-fail) [[ $rc == 1 && $out == *'aborted:'* && ! -e $HARNESS_HOME/night/repo/.lock ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 && { [[ $scenario != sync-fail ]] || { [[ $out == *'aborted: sync failed'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/a.log >/dev/null 2>&1; }; } ;;
     local-commit) [[ $rc == 1 && $out == *'aborted:'* ]] && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
     remote) [[ $rc == 1 && $out == *'a: remote changed'* && $out == *'ready for /4-release: '* && $out == *'needs decision: '* && $out == *'needs attention: '* && $out == *'digest: '* && ! -e $HARNESS_HOME/night/repo/.lock ]] && grep -q 'remote changed' "$HARNESS_HOME"/night/repo/*/digest.md && ! ls "$HARNESS_HOME"/night/repo/*/b.log >/dev/null 2>&1 ;;
-    run) [[ $rc == 0 && $out == *'a: needs decision'* && -f work/a/.decision.md && ! -e $HARNESS_HOME/night/repo/.lock ]] || exit 1
+    run) [[ $rc == 0 && $out == *'a: needs decision'* && $out == *'ready for /4-release: 0'* && $out == *'needs decision: 1'* && $out == *'needs attention: 0'* && $out == *'digest: '* && -f work/a/.decision.md && ! -e $HARNESS_HOME/night/repo/.lock ]] || exit 1
       grep -q 'a: needs decision' "$HARNESS_HOME"/night/repo/*/digest.md && [[ $(git status --porcelain) == '?? work/' ]] && grep -Fxq "Decision file: $repo/work/a/.decision.md" "$HARNESS_HOME"/night/repo/*/prompt ;;
     invalid) [[ $rc == 2 && $out == 'refused: invalid slug: ../bad' ]] ;;
     registry) [[ $rc == 2 && $out == 'refused: registry mode is not supported' && ! -e work/a/.decision.md ]] ;;
     *) [[ $rc == 2 && $out == 'refused: '?* && ( ! -e work/a/.decision.md || $scenario == decision ) ]] && { [[ $scenario != lock ]] || [[ $out == *"$HARNESS_HOME/night/repo/.lock"* ]]; } ;;
   esac
 )
-for scenario in no-slugs invalid tracked registry worktree unapproved stacked decision dirty branch lock integration empty no-timeout dry run decision-worktree ready timeout tag release-commit local-commit local-last fast-forward sync-fail dirty-after branch-after remote pull-ref; do
+for scenario in no-slugs invalid duplicate resolve-fail tracked registry worktree unapproved stacked decision dirty branch lock integration empty no-timeout dry run decision-worktree ready archi-stale timeout tag release-commit local-commit local-last fast-forward sync-fail dirty-after branch-after remote pull-ref; do
   check "night $scenario" night_case "$scenario"
 done
 
