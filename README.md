@@ -124,6 +124,7 @@ harness/scripts/     the deterministic layer:
                        codex-review.sh second-vendor (codex) code reviewer
                        demo.sh        run a plan's ## Demonstration block
                        archi-fresh.sh ARCHI.md freshness check
+                       night.sh       run approved units unattended through review
                        state.sh       derive a work unit's stage and next action
                        release.sh     preconditions, version/changelog, tag-after-merge
 harness/examples/    opt-in gate hooks
@@ -152,8 +153,18 @@ harness/tests/       smoke suite for the shell layer
 4. For a personal repo in repo mode, run `/init` directly. It seeds missing starting files, scans the codebase, generates `ARCHI.md`, sets the profile, and verifies the gate.
 5. Start work: `/1-plan <what you want>`, then follow the loop.
 
+## Night queue (opt-in)
+
+Configure `night.command` in `config.yaml`, then run from the primary checkout:
+
+```sh
+caffeinate -i harness night a b 2>&1 | curl -s -d @- https://ntfy.sh/<topic>
+```
+
+Cron is not supported yet because macOS privacy protection, SSH agent access, and Keychain login prevent unattended startup.
+
 ## Requirements
 
 - **Claude Code** — the Orchestrator and the reviewer subagents.
 - **An implementer CLI** — default `codex`; set `implementer.command` in `config.yaml` to use anything else (including Claude Code itself).
-- **`git`, `bash`**, and whatever your project's gate needs (`shellcheck`, `ruff`, `pytest`, `cargo`, `go`, …); declare hard prerequisites with `gate.required_tools`. The gate auto-detects the stacks present.
+- **`git`, `bash`, `timeout`**, and whatever your project's gate needs (`shellcheck`, `ruff`, `pytest`, `cargo`, `go`, …); declare hard prerequisites with `gate.required_tools`. The gate auto-detects the stacks present.
