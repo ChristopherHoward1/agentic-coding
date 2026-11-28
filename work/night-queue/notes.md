@@ -86,3 +86,15 @@ refused: demo-unit has a pending decision
 exit=2
 ?? work/
 ```
+
+## Implementer summary (review followup, round 1)
+
+Implemented the review fixes within the plan footprint. The night queue now completes review through step 7, requires a fresh ARCHI for a ready classification, refuses duplicate slugs, and reports project-resolution refusals on stdout. I also updated the push override, notifier example, executable bit, tests, and ARCHI description.
+
+Validation:
+
+- `harness gate` passed under the full final `night.command` environment: 406 script checks and 6 publish checks.
+- The stale-ARCHI case failed when the freshness guard was removed, confirming the mutation check.
+- `git push --dry-run origin HEAD` failed under that environment because the GitHub push URL was rewritten.
+
+**Fetch verification remains partial.** Fetch from this worktree was blocked because its Git metadata is outside the sandbox’s writable roots. A separate fetch against the same origin reached SSH without being rewritten, but failed because GitHub DNS was unavailable. No commit was made, as required by the implementer contract.
