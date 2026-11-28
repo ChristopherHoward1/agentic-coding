@@ -98,3 +98,8 @@ Validation:
 - `git push --dry-run origin HEAD` failed under that environment because the GitHub push URL was rewritten.
 
 **Fetch verification remains partial.** Fetch from this worktree was blocked because its Git metadata is outside the sandbox’s writable roots. A separate fetch against the same origin reached SSH without being rewritten, but failed because GitHub DNS was unavailable. No commit was made, as required by the implementer contract.
+
+## Orchestrator verification after review followup 1
+
+- Under the final env: `git fetch origin` OK; `git push --dry-run origin HEAD` -> `fatal: '/nonexistent/no-pushChristopherHoward1/agentic-coding.git' does not appear to be a git repository`.
+- Gate green (406 + 6); archi-fresh wt/night-queue fresh; demo exit 0.
