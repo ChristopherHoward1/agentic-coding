@@ -1463,10 +1463,11 @@ EOF
   git add -A
   git commit -qm pythonpath-cygpath
 )
-check "gate converts a preset POSIX PYTHONPATH to a Windows list" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src;CYGPATH_-wp_/preset/posix/path' PYTHONPATH=/preset/posix/path PATH='$GATE_BIN' bash scripts/gate.sh"
-check "gate preserves a preset Windows PYTHONPATH list" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src;C:\preset;D:\other' PYTHONPATH='C:\preset;D:\other' PATH='$GATE_BIN' bash scripts/gate.sh"
-check "gate preserves a preset Windows drive-letter PYTHONPATH" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src;C:\preset' PYTHONPATH='C:\preset' PATH='$GATE_BIN' bash scripts/gate.sh"
-check "gate omits the PYTHONPATH delimiter without a preset" bash -c "cd '$GATE_REPO' && unset PYTHONPATH && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src' PATH='$GATE_BIN' bash scripts/gate.sh"
+GATE_EXPECTED_ROOT=$(git -C "$GATE_REPO" rev-parse --show-toplevel)
+check "gate converts a preset POSIX PYTHONPATH to a Windows list" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_EXPECTED_ROOT/src;CYGPATH_-wp_/preset/posix/path' PYTHONPATH=/preset/posix/path PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate preserves a preset Windows PYTHONPATH list" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_EXPECTED_ROOT/src;C:\preset;D:\other' PYTHONPATH='C:\preset;D:\other' PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate preserves a preset Windows drive-letter PYTHONPATH" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_EXPECTED_ROOT/src;C:\preset' PYTHONPATH='C:\preset' PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate omits the PYTHONPATH delimiter without a preset" bash -c "cd '$GATE_REPO' && unset PYTHONPATH && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_EXPECTED_ROOT/src' PATH='$GATE_BIN' bash scripts/gate.sh"
 
 setup_gate_fixture gate-pythonpath-src
 (
@@ -1488,8 +1489,9 @@ EOF
   git add -A
   git commit -qm pythonpath-src
 )
+GATE_EXPECTED_ROOT=$(git -C "$GATE_REPO" rev-parse --show-toplevel)
 check "gate exports repo src on PYTHONPATH for hooks when src exists" bash -c "cd '$GATE_REPO' && PATH='$GATE_BIN' bash scripts/gate.sh"
-check "gate prepends repo src to a preset POSIX PYTHONPATH" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='$GATE_REPO/src:/keep/me' PYTHONPATH=/keep/me PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate prepends repo src to a preset POSIX PYTHONPATH" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='$GATE_EXPECTED_ROOT/src:/keep/me' PYTHONPATH=/keep/me PATH='$GATE_BIN' bash scripts/gate.sh"
 
 setup_gate_fixture gate-pythonpath-nosrc
 (
@@ -2404,6 +2406,9 @@ EOF
         PATH="$fakebin:$PATH" env -u CLAUDE_CONFIG_DIR "$install_root/harness/bin/harness" install 2>"$HOME/err"
         [[ $? -eq 1 ]] || exit 1
         grep -Fq "could not create symlink: $HOME/.local/bin/harness" "$HOME/err"
+        if [[ "$mode" == copyln ]]; then
+          [[ ! -e "$HOME/.local/bin/harness" && ! -L "$HOME/.local/bin/harness" ]] || exit 1
+        fi
       fi
       ;;
   esac
