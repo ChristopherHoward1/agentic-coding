@@ -3643,12 +3643,14 @@ cost_case() (
   root=$(git worktree list --porcelain | awk '/^worktree / {print substr($0,10); exit}')
   root=$(cd -P "$root" && pwd)
   wt="$dir/wt"
-  mkdir -p "$dir/claude/projects/test" "$dir/codex/sessions/2026/01/01" "$wt/unit"
+  mkdir -p "$dir/claude/projects/test" "$dir/codex/sessions/2026/01/01"
   jq -nc --arg root "$root" --arg wt "$wt" '
     def usage($id;$model;$cwd): {type:"assistant",cwd:$cwd,message:{id:$id,model:$model,usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4}}};
     usage("before";"excluded";$root),
     {type:"user",cwd:$root,message:{content:"<command-name>/1-plan</command-name>\n<command-args>prose ledger per unit.</command-args>"}},
+    usage("after-marker";"claude";$root),
     {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/other")}}]}},
+    usage("after-other";"claude";$root),
     {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/work/unit/plan.md")}}]}},
     {type:"assistant",cwd:$root,message:{id:"exec",model:"claude",usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4},content:[{type:"tool_use",name:"Bash",input:{command:("harness agent-exec "+$wt+"/unit handoff.md")}}]}},
     {type:"assistant",cwd:$root,message:{id:"review",model:"claude",usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4},content:[{type:"tool_use",name:"Bash",input:{command:"REVIEW_ROUND=1 harness codex-review unit > review.md"}}]}},
@@ -3673,10 +3675,11 @@ cost_case() (
   jq -nc '{toolUseId:"missing",agentType:"plan-reviewer"}' >"$dir/claude/projects/test/main/subagents/agent-orphan.meta.json"
   jq -nc '{type:"assistant",message:{id:"sub",model:"reviewer",usage:{input_tokens:5}}}' >"$dir/claude/projects/test/main/subagents/agent-one.jsonl"
   jq -nc '{type:"assistant",message:{id:"sub",model:"excluded",usage:{input_tokens:9}}}' >"$dir/claude/projects/test/main/subagents/agent-two.jsonl"
-  jq -nc --arg cwd "$wt/unit" '{type:"session_meta",payload:{cwd:$cwd}}, {type:"turn_context",payload:{model:"codex"}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:100}}}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:10,cached_input_tokens:4,output_tokens:2}}}}' >"$dir/codex/sessions/2026/01/01/session.jsonl"
+  jq -nc --arg cwd "$wt/unit" '{type:"session_meta",payload:{cwd:$cwd}}, {type:"turn_context",payload:{model:"codex"}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:100}}}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:10,cached_input_tokens:4,output_tokens:2}}}}, {type:"event_msg",payload:{type:"token_count",info:null}}' >"$dir/codex/sessions/2026/01/01/session.jsonl"
+  printf '%s\n' '{"type":' >>"$dir/codex/sessions/2026/01/01/session.jsonl"
   # Separate files ensure each exclusion would otherwise add a distinct row.
   jq -nc --arg root "$root" '{type:"user",cwd:($root+"-other"),message:{content:"<command-name>/1-plan</command-name><command-args>unit</command-args>"}}, {type:"assistant",cwd:($root+"-other"),message:{id:"outside",model:"outside",usage:{input_tokens:1}}}' >"$dir/claude/projects/test/outside.jsonl"
-  jq -nc --arg root "$root" '{type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"1-plan",args:"unit"}}]}}, {type:"assistant",cwd:$root,message:{id:"fallback",model:"fallback",usage:{input_tokens:7}}}' >"$dir/claude/projects/test/fallback.jsonl"
+  jq -nc --arg root "$root" '{type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"1-plan",args:"unit"}}]}}, {type:"assistant",cwd:$root,message:{id:"fallback",model:"fallback",usage:{input_tokens:7}}}, {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"3-review",args:"other"}}]}}, {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/work/new-unit/plan.md")}}]}}' >"$dir/claude/projects/test/fallback.jsonl"
   jq -nc --arg cwd "$wt/unit" '{type:"assistant",cwd:$cwd,message:{id:"implement",model:"claude-impl",usage:{input_tokens:8}}}' >"$dir/claude/projects/test/implement.jsonl"
   jq -nc --arg cwd "$wt/unit-fan-2" '{type:"session_meta",payload:{cwd:$cwd}}, {type:"turn_context",payload:{model:"fan"}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:4}}}}' >"$dir/codex/sessions/2026/01/01/fan.jsonl"
   for suffix in unit-other retro-unit; do
@@ -3688,7 +3691,7 @@ cost_case() (
   before=$(find "$dir" -type f -exec cksum {} \; | sort)
   local status_before status_after
   status_before=$(git status --porcelain)
-  out=$(CLAUDE_CONFIG_DIR="$dir/claude" CODEX_HOME="$dir/codex" WORKTREES_DIR="$wt" bash "$ROOT/harness/scripts/cost.sh" unit) || exit 1
+  out=$(CLAUDE_CONFIG_DIR="$dir/claude" CODEX_HOME="$dir/codex" WORKTREES_DIR="$dir/unused/../wt" bash "$ROOT/harness/scripts/cost.sh" unit) || exit 1
   after=$(find "$dir" -type f -exec cksum {} \; | sort)
   status_after=$(git status --porcelain)
   [[ "$before" == "$after" && "$status_before" == "$status_after" ]] || exit 1
@@ -3700,9 +3703,9 @@ cost_case() (
 | implement | implementer | fan | 4 | 0 | 0 | 0 |
 | review | code-reviewer | code-model | 3 | 0 | 0 | 0 |
 | review | codex-reviewer | review-codex | 4 | 0 | 2 | 1 |
-| all | orchestrator | claude | 5 | 10 | 15 | 20 |
+| all | orchestrator | claude | 7 | 14 | 21 | 28 |
 | all | orchestrator | fallback | 7 | 0 | 0 | 0 |
-| total |  | claude | 5 | 10 | 15 | 20 |
+| total |  | claude | 7 | 14 | 21 | 28 |
 | total |  | claude-impl | 8 | 0 | 0 | 0 |
 | total |  | code-model | 3 | 0 | 0 | 0 |
 | total |  | codex | 6 | 0 | 4 | 2 |

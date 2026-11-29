@@ -18,8 +18,16 @@ config="$STATE_DIR/config.yaml"
 WT_DIR=${WORKTREES_DIR:-$(awk '/^worktrees:/{f=1;next} f&&/dir:/{print $2; exit}' "$config")}
 WT_DIR=${WT_DIR:-../$(basename "$PRIMARY_ROOT")-worktrees}
 case "$WT_DIR" in /*) ;; *) WT_DIR="$PRIMARY_ROOT/$WT_DIR" ;; esac
-# Resolve existing directories physically, including the default's .. component.
-if [[ -d "$WT_DIR" ]]; then WT_DIR=$(cd -P "$WT_DIR" && pwd); fi
+# Resolve existing components physically and missing components lexically.
+IFS=/ read -r -a parts <<< "$WT_DIR"
+WT_DIR=/
+for part in "${parts[@]}"; do
+  case "$part" in
+    ''|.) continue ;;
+    ..) WT_DIR=${WT_DIR%/*}; WT_DIR=${WT_DIR:-/} ;;
+    *) WT_DIR="${WT_DIR%/}/$part"; if [[ -d "$WT_DIR" ]]; then WT_DIR=$(cd -P "$WT_DIR" && pwd); fi ;;
+  esac
+done
 root="$PRIMARY_ROOT${PROJECT_SUBDIR:+/$PROJECT_SUBDIR}"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/harness-cost.XXXXXX") || exit 2
 trap 'rm -rf "$tmp"' EXIT
@@ -61,7 +69,7 @@ sub_program='
 for file in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/*.jsonl; do
   [[ -f "$file" ]] || continue
   grep -l -F -- "$slug" "$file" >/dev/null 2>&1 || continue
-  jq -sc --arg slug "$slug" --arg root "$root" --arg wt "$WT_DIR" "$claude_program" "$file" >"$tmp/main" || exit 2
+  jq -R 'fromjson? // empty' "$file" | jq -sc --arg slug "$slug" --arg root "$root" --arg wt "$WT_DIR" "$claude_program" >"$tmp/main" || exit 2
   jq -c 'select(.agent == null)' "$tmp/main" >>"$records"
   for sub in "${file%.jsonl}"/subagents/agent-*.jsonl; do
     [[ -f "$sub" ]] || continue
@@ -73,13 +81,13 @@ for file in "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/*.jsonl; do
     actor=$(jq -r '.agentType // ""' "$meta") || exit 2
     [[ -n "$actor" ]] || continue
     case "$actor" in plan-reviewer) stage=plan ;; code-reviewer) stage=review ;; fan-selector) stage=implement ;; *) stage=all ;; esac
-    jq -sc --arg stage "$stage" --arg actor "$actor" "$sub_program" "$sub" >>"$records" || exit 2
+    jq -R 'fromjson? // empty' "$sub" | jq -sc --arg stage "$stage" --arg actor "$actor" "$sub_program" >>"$records" || exit 2
   done
 done
 for file in "${CODEX_HOME:-$HOME/.codex}"/sessions/*/*/*/*.jsonl; do
   [[ -f "$file" ]] || continue
   grep -l -F -- "$slug" "$file" >/dev/null 2>&1 || continue
-  jq -sc --arg slug "$slug" --arg root "$root" --arg wt "$WT_DIR" '
+  jq -R 'fromjson? // empty' "$file" | jq -sc --arg slug "$slug" --arg root "$root" --arg wt "$WT_DIR" '
     reduce .[] as $e ({cwd:"",model:null,usage:null,review:false};
       if $e.type == "session_meta" then .cwd = ($e.payload.cwd // "")
       elif $e.type == "turn_context" then .model = $e.payload.model
@@ -90,7 +98,7 @@ for file in "${CODEX_HOME:-$HOME/.codex}"/sessions/*/*/*/*.jsonl; do
     if .usage != null and .model != null and $implement then {stage:"implement",actor:"implementer"}
     elif .usage != null and .model != null and .review and (.cwd == $root or (.cwd | startswith($root + "/"))) then {stage:"review",actor:"codex-reviewer"}
     else empty end | . + {model:$s.model,input:(($s.usage.input_tokens // 0)-($s.usage.cached_input_tokens // 0)),write:($s.usage.cache_write_input_tokens // 0),read:($s.usage.cached_input_tokens // 0),output:($s.usage.output_tokens // 0)}
-  ' "$file" >>"$records" || exit 2
+  ' >>"$records" || exit 2
 done
 if [[ ! -s "$records" ]]; then echo "No usage found for $slug" >&2; exit 1; fi
 jq -sr '
