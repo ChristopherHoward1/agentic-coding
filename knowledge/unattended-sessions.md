@@ -11,8 +11,8 @@ Written after `night-queue` (v2026.11.9). It took two plan rounds and two code-r
 | Approach | Problem |
 |---|---|
 | `GIT_CONFIG_*` setting `remote.origin.pushurl` | Breaks every fixture that pushes to a local bare `origin`. 151 tests failed. |
-| `url.<bogus>.pushInsteadOf=git@github.com:` | Used here. It rewrites only real GitHub SSH pushes, so fixtures still work. |
-| …but `pushInsteadOf` | Doesn't apply to a remote with an explicit `pushurl`, or to `https://` and `ssh://` URLs. Layer it with the `Bash(git push:*)` deny rule and `GH_TOKEN=invalid`. |
+| `url.<bogus>.pushInsteadOf` | Used here for `git@github.com:`, `ssh://git@github.com/`, and `https://github.com/`; fixtures still work. |
+| …but `pushInsteadOf` | Each URL form needs its own value; this repo's `night.command` lists all three GitHub forms. It doesn't apply to a remote with an explicit `pushurl`. Layer it with the `Bash(git push:*)` deny rule and `GH_TOKEN=invalid`. |
 
 ## Detecting a push after the fact
 
