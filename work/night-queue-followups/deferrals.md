@@ -1,0 +1,3 @@
+# Accepted deferrals — night-queue-followups
+
+- **Signal between a unit's line and its bookkeeping duplicates the line (codex round 1, MEDIUM; Claude round 1, LOW).** Raised: if INT/TERM lands after a unit's digest line is written but before `in_flight=` clears (or a counter is incremented), the handler writes a second `<slug>: interrupted…` line and can double-count. Deferred because: the window is one builtin wide, an interrupt is Owner-initiated so the Owner is present to read the digest, and a fix would force a second review round for a cosmetic race. Lands: a future night-queue change, if a real interrupt ever shows it — block signals (`trap '' INT TERM`) around each write-and-clear, then restore the trap.
