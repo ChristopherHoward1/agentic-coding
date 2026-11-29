@@ -18,3 +18,23 @@ Validation:
 
 Therefore the runtime acceptance criteria remain locally unverified; Linux/WSL gate execution is still required. No out-of-scope files were changed.
 
+
+## Orchestrator verification (2026-11-29)
+
+Authoritative gate in a WSL (Ubuntu) clone of wt/release-friction-fixes @7874062: self-tests passed 443, failed 0; publish 6/0; GATE: PASS, rc=0.
+
+Mutation checks (WSL, TEST_FILTER on the 16 new checks; baseline 16/0):
+- M1 gate prepend deleted: 6 PYTHONPATH checks FAIL (a x4, b, d); (c) stays ok.
+- M2 install -L check deleted: 'install rejects a copy returned by ln' FAILS.
+- M3 SKILL.md reverted to main: 5 positive 4-release checks FAIL; the negative check stays ok.
+
+## Demonstration (Windows, branch)
+
+```
+All checks passed!
+1 passed in 0.01s
+GATE: PASS
+GATE-SRC OK
+Note: add /tmp/tmp.74dFztwNe3/home/.local/bin to PATH
+INSTALL OK
+```
