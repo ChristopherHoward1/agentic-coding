@@ -36,3 +36,26 @@ missing exit=1
 Updated the hermetic fixture in [test-scripts.sh](/Users/cboyfly/Documents/repos/agentic-coding-worktrees/cost-ledger/harness/tests/test-scripts.sh) with three Bash tool-use entries after the plan write. Each has a distinct message ID and non-zero usage; the expected orchestrator and model totals include them.
 
 `harness gate` passed. The reported acceptance criterion is met, and the new case exposed no need to change `cost.sh`. No requested work remains partially met or was left out of scope.
+
+## Demo (followup 1, exit 0)
+
+```
+| Stage | Actor | Model | Input | Cache write | Cache read | Output |
+|---|---|---|---|---|---|---|
+| plan | plan-reviewer | claude-opus-5-5 | 84 | 261293 | 1144235 | 63922 |
+| implement | implementer | gpt-6.1-terra | 107970 | 0 | 6080128 | 16811 |
+| review | code-reviewer | claude-opus-5-5 | 64 | 109342 | 1280826 | 23369 |
+| review | codex-reviewer | gpt-6.1-terra | 51300 | 0 | 328192 | 1768 |
+| all | orchestrator | claude-opus-5-5 | 170 | 98038 | 16537957 | 55714 |
+| total |  | claude-opus-5-5 | 318 | 468673 | 18963018 | 143005 |
+| total |  | gpt-6.1-terra | 159270 | 0 | 6408320 | 18579 |
+| all | orchestrator | claude-opus-5-5 | 170 | 98038 | 16537957 | 55714 |
+| implement | implementer | gpt-6.1-terra | 107970 | 0 | 6080128 | 16811 |
+| review | codex-reviewer | gpt-6.1-terra | 51300 | 0 | 328192 | 1768 |
+| plan | plan-reviewer | claude-opus-5-5 | 84 | 261293 | 1144235 | 63922 |
+| review | code-reviewer | claude-opus-5-5 | 64 | 109342 | 1280826 | 23369 |
+| total |  | claude-opus-5-5 | 318 | 468673 | 18963018 | 143005 |
+| total |  | gpt-6.1-terra | 159270 | 0 | 6408320 | 18579 |
+| plan | plan-reviewer | claude-opus-5-5 | 42 | 134969 | 600354 | 39920 |
+missing exit=1
+```
