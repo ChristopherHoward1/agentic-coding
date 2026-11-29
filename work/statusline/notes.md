@@ -25,3 +25,13 @@ demo-unit · review · next: run harness gate · gate stale
  exit=0
 ?? work/
 ```
+
+## Implementer summary (followup 1)
+
+Fixed all three findings within the plan’s footprint:
+
+- Cost-dependent tests skip when `jq` is unavailable; degraded-input tests still run.
+- Detached and unborn HEAD tests assert that no gate record exists.
+- Cost formatting uses the C locale.
+
+Confirmed the relevant tests fail under scratch-copy mutations, and the statusline cases pass with `jq` removed from PATH. **`harness gate` passed**, including 448 script cases and 6 publication checks. No acceptance criteria were left partially met.
