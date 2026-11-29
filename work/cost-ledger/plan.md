@@ -1,6 +1,6 @@
 # Cost ledger per unit
 
-**Slug:** cost-ledger · **Date:** 2026-11-29 · **Status:** approved
+**Slug:** cost-ledger · **Date:** 2026-11-29 · **Status:** implemented
 
 ## Goal
 
@@ -150,3 +150,11 @@ Round 5 (plan-reviewer): REVISE, 1 HIGH, 1 MEDIUM and 2 LOW. All applied:
 
 Round 6 (plan-reviewer): APPROVE, with 3 LOW findings. All three were wording fixes and are applied: the known limits are documented, the round-5 note is corrected, and the `1-plan` search bound is clarified. The optional extra `notebook-gate` code-reviewer pin was not added.
 Plan verdict: APPROVE
+
+Code review round 1: code-reviewer APPROVE; codex REQUEST CHANGES (CRITICAL: a removed worktrees dir silently dropped implementer rows, which the code-reviewer rated LOW). Fixed by followup together with the code-reviewer's MEDIUM (the `/1-plan` marker and look-ahead were unpinned) and two LOWs (a trailing null `token_count`, invalid JSONL lines).
+Code review round 2: both APPROVE. The two MEDIUMs are deferred to `deferrals.md`. LOWs recorded, not fixed:
+- the Claude invalid-line skip and the last-`turn_context` model are unpinned
+- `<command-args>` containing `<` drops the marker
+- the `/5-retro` "Nothing learned" wording was edited outside the plan
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE

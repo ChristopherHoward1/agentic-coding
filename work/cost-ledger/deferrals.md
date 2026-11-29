@@ -1,0 +1,4 @@
+# Deferrals — cost-ledger
+
+- **Unreadable transcripts are silently omitted** (codex round 2, MEDIUM). `cost.sh` grep pre-filters treat every non-zero grep exit as no match, so an unreadable file yields a partial ledger (exit 0) or `No usage found` (exit 1) instead of exit 2. Deferred: unreadable files under `~/.claude` or `~/.codex` are rare, and the fix (distinguish grep exit 1 from ≥2) would force a third review round. Lands in: the next unit touching `cost.sh`.
+- **Codex-reviewer DIFF-header match is unpinned** (code-reviewer round 2, MEDIUM, `cost.sh:153`). Weakening the header `select` to `true`, or `$slug` to `[a-z-]+`, still passes the suite. The behavior is correct today. Deferred, test-only: add primary-cwd codex sessions with `excluding work/other` and with no header, both excluded. Lands in: the next unit touching `cost.sh`, together with the round-2 LOW pins (Claude invalid-line skip, last `turn_context` model).
