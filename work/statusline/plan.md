@@ -1,6 +1,6 @@
 # Statusline: the in-flight unit, its stage, the last gate result and the session cost
 
-**Slug:** statusline · **Date:** 2026-11-29 · **Status:** approved
+**Slug:** statusline · **Date:** 2026-11-29 · **Status:** implemented
 
 ## Goal
 
@@ -239,3 +239,18 @@ Round 4 (plan-reviewer): APPROVE, with 6 non-blocking findings. All were applied
 - The terminal-stdin test and its mutation are dropped. The `[ -t 0 ]` guard is checked by reading the diff.
 
 Plan verdict: APPROVE
+
+Code review round 1: Claude APPROVE, Codex REQUEST CHANGES.
+- HIGH (codex): the tests needed `jq`. Fixed: cost cases skip without `jq`, and the no-`jq` case still runs.
+- MEDIUM (Claude): the detached-HEAD skip wasn't pinned. Fixed: the detached and unborn cases assert that no record exists.
+- LOW (Claude): the cost printf followed the locale. Fixed with `LC_ALL=C`.
+
+Code review round 2: both APPROVE. Every changed guard was mutation-pinned, and a suite run without `jq` passed. LOWs for awareness:
+- the file-wide shellcheck disable at the top of the suite;
+- skip lines ignore `TEST_FILTER` and don't add to the skip count;
+- without `jq`, the cost cases skip rather than run without the cost;
+- the locale case skips where `de_DE.UTF-8` is missing;
+- the README `jq` bullet has a blank line before it;
+- a statusline refresh can catch the record mid-rewrite and briefly show `stale`.
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE
