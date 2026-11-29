@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.11.13] - 2026-11-29
+
+- `harness cost <slug>` prints a unit's per-stage Claude and codex token ledger from existing transcripts, and `/5-retro` records it in `retro.md`.
+- Confirm-delta: none
+
 ## [2026.11.12] - 2026-11-29
 
 - `harness gate` puts a Python project's own `src/` first on `PYTHONPATH` (Windows-safe). `harness install`
