@@ -35,3 +35,20 @@ Fixed all three findings within the plan’s footprint:
 - Cost formatting uses the C locale.
 
 Confirmed the relevant tests fail under scratch-copy mutations, and the statusline cases pass with `jq` removed from PATH. **`harness gate` passed**, including 448 script cases and 6 publication checks. No acceptance criteria were left partially met.
+
+## Gate + demo after followup 1 (orchestrator)
+
+GATE: PASS (passed: 448, failed: 0; publish 6/6). Demo exit 0:
+```
+statusline · review · next: /3-review · gate pass
+before: demo-unit · implement · next: /2-implement · gate none · $0.42
+Preparing worktree (new branch 'wt/demo-unit')
+branch 'wt/demo-unit' set up to track 'origin/main'.
+HEAD is now at e9eb9d3 init
+after:  demo-unit · review · gate pass · $0.42
+synced: demo-unit · review · gate pass · $0.42
+stale:  demo-unit · review · next: run harness gate · gate stale · $0.42
+demo-unit · review · next: run harness gate · gate stale
+ exit=0
+?? work/
+```
