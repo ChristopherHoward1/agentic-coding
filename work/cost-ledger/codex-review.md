@@ -1,0 +1,3 @@
+- **CRITICAL — Removed worktree directory silently drops implementer costs.** In [cost.sh](/Users/cboyfly/Documents/repos/agentic-coding/harness/scripts/cost.sh:20), the worktree directory is normalized only while it exists. If the default `../<repo>-worktrees` directory has been removed after cleanup, `WT_DIR` retains the literal `..`, while recorded transcript cwd paths are physical paths. Neither the Claude nor Codex implementer match then succeeds. The command can still print a ledger from orchestrator or reviewer usage, silently understating the unit’s cost. Normalize the configured path even when its final directory no longer exists, and cover a removed worktree directory in the fixture.
+
+Codex verdict: REQUEST CHANGES
