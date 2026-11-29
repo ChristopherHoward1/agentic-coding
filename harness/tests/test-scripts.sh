@@ -3633,6 +3633,102 @@ for scenario in one locale fail work-pass work-fail outside missing-sha dirty no
   fi
 done
 
+# Cost reads only isolated transcript fixtures.
+# shellcheck disable=SC2329
+cost_case() (
+  local dir root wt out before after
+  dir=$(mktemp -d) || exit 1
+  trap 'rm -rf "$dir"' EXIT
+  dir=$(cd -P "$dir" && pwd)
+  root=$(git worktree list --porcelain | awk '/^worktree / {print substr($0,10); exit}')
+  root=$(cd -P "$root" && pwd)
+  wt="$dir/wt"
+  mkdir -p "$dir/claude/projects/test" "$dir/codex/sessions/2026/01/01" "$wt/unit"
+  jq -nc --arg root "$root" '
+    def usage($id;$model;$cwd): {type:"assistant",cwd:$cwd,message:{id:$id,model:$model,usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4}}};
+    usage("before";"excluded";$root),
+    {type:"user",cwd:$root,message:{content:"<command-name>/1-plan</command-name>\n<command-args>prose ledger per unit.</command-args>"}},
+    {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/other")}}]}},
+    {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/work/unit/plan.md")}}]}},
+    usage("a";"claude";($root+"/work/unit")), usage("a";"claude";$root), usage("a";"claude";$root), usage("synthetic";"<synthetic>";$root),
+    {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Agent",id:"included"}]}},
+    {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"1-plan",args:"other"}}]}}, usage("other";"excluded";$root), {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Agent",id:"excluded"}]}},
+    {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"3-review",args:"unit"}}]}},
+    usage("resumed";"claude";$root), {type:"assistant",cwd:($root+"/work/unit"),message:{content:[{type:"tool_use",name:"Agent",id:"code"}]}},
+    {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"5-retro",args:"unit"}}]}},
+    {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/work/new-unit/plan.md")}}]}}, usage("new";"excluded";$root), {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Agent",id:"new"}]}}
+  ' >"$dir/claude/projects/test/main.jsonl"
+  jq -nc --arg root "$root" '{type:"user",cwd:$root,message:{content:"<task-notification><command-name>/1-plan</command-name><command-args>unit</command-args>"}}, {type:"assistant",cwd:$root,message:{id:"notification",model:"excluded",usage:{input_tokens:9}}}' >"$dir/claude/projects/test/notification.jsonl"
+  jq -nc --arg root "$root" '{type:"user",cwd:$root,message:{content:[{type:"tool_result",content:"<command-name>/1-plan</command-name><command-args>unit</command-args>"}]}}, {type:"assistant",cwd:$root,message:{id:"result",model:"excluded",usage:{input_tokens:9}}}' >"$dir/claude/projects/test/result.jsonl"
+  mkdir -p "$dir/claude/projects/test/main/subagents"
+  jq -nc '{toolUseId:"included",agentType:"plan-reviewer"}' >"$dir/claude/projects/test/main/subagents/agent-one.meta.json"
+  jq -nc '{toolUseId:"excluded",agentType:"plan-reviewer"}' >"$dir/claude/projects/test/main/subagents/agent-two.meta.json"
+  jq -nc '{toolUseId:"code",agentType:"code-reviewer"}' >"$dir/claude/projects/test/main/subagents/agent-code.meta.json"
+  jq -nc '{type:"assistant",message:{id:"code",model:"code-model",usage:{input_tokens:3}}}' >"$dir/claude/projects/test/main/subagents/agent-code.jsonl"
+  jq -nc '{toolUseId:"new",agentType:"plan-reviewer"}' >"$dir/claude/projects/test/main/subagents/agent-new.meta.json"
+  jq -nc '{type:"assistant",message:{id:"new",model:"excluded-new",usage:{input_tokens:3}}}' >"$dir/claude/projects/test/main/subagents/agent-new.jsonl"
+  jq -nc '{toolUseId:"missing",agentType:"plan-reviewer"}' >"$dir/claude/projects/test/main/subagents/agent-orphan.meta.json"
+  jq -nc '{type:"assistant",message:{id:"sub",model:"reviewer",usage:{input_tokens:5}}}' >"$dir/claude/projects/test/main/subagents/agent-one.jsonl"
+  jq -nc '{type:"assistant",message:{id:"sub",model:"excluded",usage:{input_tokens:9}}}' >"$dir/claude/projects/test/main/subagents/agent-two.jsonl"
+  jq -nc --arg cwd "$wt/unit" '{type:"session_meta",payload:{cwd:$cwd}}, {type:"turn_context",payload:{model:"codex"}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:100}}}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:10,cached_input_tokens:4,output_tokens:2}}}}' >"$dir/codex/sessions/2026/01/01/session.jsonl"
+  # Separate files ensure each exclusion would otherwise add a distinct row.
+  jq -nc --arg root "$root" '{type:"user",cwd:($root+"-other"),message:{content:"<command-name>/1-plan</command-name><command-args>unit</command-args>"}}, {type:"assistant",cwd:($root+"-other"),message:{id:"outside",model:"outside",usage:{input_tokens:1}}}' >"$dir/claude/projects/test/outside.jsonl"
+  jq -nc --arg root "$root" '{type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"1-plan",args:"unit"}}]}}, {type:"assistant",cwd:$root,message:{id:"fallback",model:"fallback",usage:{input_tokens:7}}}' >"$dir/claude/projects/test/fallback.jsonl"
+  jq -nc --arg cwd "$wt/unit" '{type:"assistant",cwd:$cwd,message:{id:"implement",model:"claude-impl",usage:{input_tokens:8}}}' >"$dir/claude/projects/test/implement.jsonl"
+  jq -nc --arg cwd "$wt/unit-fan-2" '{type:"session_meta",payload:{cwd:$cwd}}, {type:"turn_context",payload:{model:"fan"}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:4}}}}' >"$dir/codex/sessions/2026/01/01/fan.jsonl"
+  for suffix in unit-other retro-unit; do
+    jq -nc --arg cwd "$wt/$suffix" --arg model "$suffix" '{type:"session_meta",payload:{cwd:$cwd}}, {type:"turn_context",payload:{model:$model}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:9}}}}' >"$dir/codex/sessions/2026/01/01/$suffix.jsonl"
+  done
+  for location in "$root" "$dir/outside"; do
+    jq -nc --arg cwd "$location" '{type:"session_meta",payload:{cwd:$cwd}}, {type:"response_item",payload:{role:"user",content:[{type:"input_text",text:"<environment_context>"}]}}, {type:"response_item",payload:{role:"user",content:[{type:"input_text",text:"--- DIFF (main excluding work/unit) ---"}]}}, {type:"turn_context",payload:{model:"review-codex"}}, {type:"event_msg",payload:{type:"token_count",info:null}}, {type:"event_msg",payload:{type:"token_count",info:{total_token_usage:{input_tokens:6,cached_input_tokens:2,output_tokens:1}}}}' >"$dir/codex/sessions/2026/01/01/review-${location##*/}.jsonl"
+  done
+  before=$(find "$dir" -type f -exec cksum {} \; | sort)
+  local status_before status_after
+  status_before=$(git status --porcelain)
+  out=$(CLAUDE_CONFIG_DIR="$dir/claude" CODEX_HOME="$dir/codex" WORKTREES_DIR="$wt" bash "$ROOT/harness/scripts/cost.sh" unit) || exit 1
+  after=$(find "$dir" -type f -exec cksum {} \; | sort)
+  status_after=$(git status --porcelain)
+  [[ "$before" == "$after" && "$status_before" == "$status_after" ]] || exit 1
+  [[ "$out" == '| Stage | Actor | Model | Input | Cache write | Cache read | Output |
+|---|---|---|---|---|---|---|
+| plan | plan-reviewer | reviewer | 5 | 0 | 0 | 0 |
+| implement | implementer | claude-impl | 8 | 0 | 0 | 0 |
+| implement | implementer | codex | 6 | 0 | 4 | 2 |
+| implement | implementer | fan | 4 | 0 | 0 | 0 |
+| review | code-reviewer | code-model | 3 | 0 | 0 | 0 |
+| review | codex-reviewer | review-codex | 4 | 0 | 2 | 1 |
+| all | orchestrator | claude | 2 | 4 | 6 | 8 |
+| all | orchestrator | fallback | 7 | 0 | 0 | 0 |
+| total |  | claude | 2 | 4 | 6 | 8 |
+| total |  | claude-impl | 8 | 0 | 0 | 0 |
+| total |  | code-model | 3 | 0 | 0 | 0 |
+| total |  | codex | 6 | 0 | 4 | 2 |
+| total |  | fallback | 7 | 0 | 0 | 0 |
+| total |  | fan | 4 | 0 | 0 | 0 |
+| total |  | review-codex | 4 | 0 | 2 | 1 |
+| total |  | reviewer | 5 | 0 | 0 | 0 |' ]] || exit 1
+  out=$(CLAUDE_CONFIG_DIR="$dir/claude" CODEX_HOME="$dir/codex" WORKTREES_DIR="$wt" bash "$ROOT/harness/scripts/cost.sh" new-unit) || exit 1
+  [[ "$out" == *'| plan | plan-reviewer | excluded-new | 3 | 0 | 0 | 0 |'* ]] || exit 1
+  CLAUDE_CONFIG_DIR="$dir/claude" CODEX_HOME="$dir/codex" WORKTREES_DIR="$wt" bash "$ROOT/harness/scripts/cost.sh" missing >/dev/null 2>"$dir/error"
+  [[ $? -eq 1 ]] || exit 1
+  grep -Fx 'No usage found for missing' "$dir/error"
+)
+if command -v jq >/dev/null 2>&1; then
+  check "cost ledger fixture and read-only behavior" cost_case
+else
+  echo 'skip: cost ledger fixture (jq unavailable)'
+fi
+check_exit "cost rejects invalid slug" 2 'usage:' bash "$ROOT/harness/scripts/cost.sh" ../x
+# shellcheck disable=SC2329
+cost_no_jq() (
+  local dir path
+  dir=$(mktemp -d) || exit 1
+  trap 'rm -rf "$dir"' EXIT
+  path=$(command -v bash); ln -s "$path" "$dir/bash"
+  PATH="$dir" bash "$ROOT/harness/scripts/cost.sh" unit
+)
+check_exit "cost requires jq" 2 'requires jq' cost_no_jq
+
 # --- gate.sh runs and exits cleanly on this repo
 check "gate.sh runs on this repo" bash "$ROOT/harness/bin/harness" gate
 

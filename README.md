@@ -126,6 +126,7 @@ harness/scripts/     the deterministic layer:
                        archi-fresh.sh ARCHI.md freshness check
                        night.sh       run approved units unattended through review
                        statusline.sh  show unit, gate result and session cost
+                       cost.sh        show a unit token ledger
                        state.sh       derive a work unit's stage and next action
                        release.sh     preconditions, version/changelog, tag-after-merge
 harness/examples/    opt-in gate hooks
@@ -178,4 +179,4 @@ Add this to Claude Code’s `settings.json`:
 - **An implementer CLI** — default `codex`; set `implementer.command` in `config.yaml` to use anything else (including Claude Code itself).
 - **`git`, `bash`, `timeout`**, and whatever your project's gate needs (`shellcheck`, `ruff`, `pytest`, `cargo`, `go`, …); declare hard prerequisites with `gate.required_tools`. The gate auto-detects the stacks present.
 
-- **`jq`** — optional; enables statusline cost and workspace directory input.
+- **`jq`** — optional; enables statusline cost and workspace directory input; required by `harness cost`.
