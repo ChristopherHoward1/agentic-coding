@@ -14,12 +14,14 @@ Input: a work unit slug.
    - Exit 0 → in registry mode, report the `pr.md` path. In repo mode, report the bump commit on the release branch, that no tag exists yet, and that `main` was untouched.
    - Non-zero → report the script output and stop.
 3. **Check README drift:** confirm README's loop, skills and Layout sections still match the shipped skills and scripts; fix drift via the small-fix path, never mentioning dogfood-only scripts (README is published).
-4. **Push the release branch and open the PR** against `main` autonomously; never push `main` directly. `main` stays protected, so a PR + merge is still required. After the PR merges, run `harness release tag-after-merge <slug>`. If it exits non-zero, report the output and stop. If it succeeds, run `git push origin v<version>`.
+4. **Push the release branch and open the PR** against `main` autonomously; never push `main` directly. `main` stays protected, so a PR + merge is still required. Wait for checks before merging. If the repo has any file under `.github/workflows/`, run `gh pr checks <n> --watch`. If it prints `no checks reported`, retry every 15 seconds for up to 2 minutes because checks may not be registered yet. If checks still have not appeared, stop and report it; never merge unchecked. If a check fails, report it and stop, following the 2026-10-09 CI-failure Decision. Only when `.github/workflows/` is absent or empty may `no checks reported` mean proceed. Once checks pass, merge with `gh pr merge <n> --rebase`.
+   Use only the rebase strategy, never a merge commit or squash: `tag-after-merge` needs the `Release v<version>` commit at `origin/main`'s tip.
+   After the PR merges, run `harness release tag-after-merge <slug>`. If it exits non-zero, report the output and stop. If it succeeds, run `git push origin v<version>`.
 5. **Refresh after the release:** check each primary-checkout untracked `work/<slug>/` copy against `origin/main`, delete matching copies, then run `git pull --ff-only`, followed by `harness install`.
    If `scripts/publish.sh` exists, confirm `HEAD` carries `v<version>`, then run `bash scripts/publish.sh`.
    - `up to date` → nothing to do.
    - A printed branch → work from the printed clone so `gh` resolves the template repo. Push the printed branch with `--force-with-lease` so a retry replaces an earlier failed attempt, then run `gh pr create` against `main`. Use `gh pr list` / `gh pr close` to close any older open `template-sync/*` PR as superseded. Merge the open sync PR with `gh pr merge --rebase` (full TRIP); the public repo has no CI.
-6. **Invoke `/5-retro`** for the released unit.
+6. **Invoke `/5-retro`** for the released unit. After its checks pass, merge its PR with the same rebase strategy and rules as step 4.
 
 ## Rules
 

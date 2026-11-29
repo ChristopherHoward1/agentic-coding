@@ -1090,6 +1090,12 @@ check "3-review skill routes by severity" grep -F "CRITICAL/HIGH" harness/skills
 check "3-review skill caps at round 3 mechanically" grep -F "counter reaches 3" harness/skills/3-review/SKILL.md
 # shellcheck disable=SC2016
 check "3-review skill keeps codex-review work artifacts out of diff" grep -F "git diff \"\$base...wt/<slug>\" -- ':/' \":(exclude,top)work/<slug>\"" harness/skills/3-review/SKILL.md
+check "4-release waits for PR checks" grep -F 'gh pr checks <n> --watch' harness/skills/4-release/SKILL.md
+check "4-release detects configured workflows" grep -F '.github/workflows/' harness/skills/4-release/SKILL.md
+check "4-release never merges unchecked" grep -F 'never merge unchecked' harness/skills/4-release/SKILL.md
+check "4-release merges the numbered PR with rebase" grep -F 'gh pr merge <n> --rebase' harness/skills/4-release/SKILL.md
+check "4-release prohibits other merge strategies" grep -F 'Use only the rebase strategy' harness/skills/4-release/SKILL.md
+check_fails "4-release names no merge or squash command" grep -E 'gh pr merge.*--(merge|squash)' harness/skills/4-release/SKILL.md
 
 setup_codex_review_fixture codex-approve normal
 check_exit "codex-review approve exits 0" 0 "" bash -c "cd '$COD_PRIMARY' && bash scripts/codex-review.sh demo"
@@ -1437,6 +1443,71 @@ check "worktree sync-artifacts wrong branch receives no artifact commit" bash -c
 "
 
 # --- gate.sh tool visibility and required-tool preflight
+setup_gate_fixture gate-pythonpath-cygpath
+(
+  cd "$GATE_REPO" || exit 1
+  mkdir -p src scripts/gate.d
+  printf 'placeholder\n' >src/.keep
+  cat >"$GATE_BIN/cygpath" <<'EOF'
+#!/usr/bin/env bash
+printf 'CYGPATH_%s_%s\n' "$1" "${!#}"
+EOF
+  chmod +x "$GATE_BIN/cygpath"
+  cat >scripts/gate.d/check-pythonpath.sh <<'EOF'
+#!/usr/bin/env bash
+[[ "${PYTHONPATH:-}" == "$EXPECTED_PYTHONPATH" ]] || {
+  echo "unexpected PYTHONPATH: ${PYTHONPATH:-}" >&2
+  exit 1
+}
+EOF
+  git add -A
+  git commit -qm pythonpath-cygpath
+)
+check "gate converts a preset POSIX PYTHONPATH to a Windows list" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src;CYGPATH_-wp_/preset/posix/path' PYTHONPATH=/preset/posix/path PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate preserves a preset Windows PYTHONPATH list" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src;C:\preset;D:\other' PYTHONPATH='C:\preset;D:\other' PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate preserves a preset Windows drive-letter PYTHONPATH" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src;C:\preset' PYTHONPATH='C:\preset' PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate omits the PYTHONPATH delimiter without a preset" bash -c "cd '$GATE_REPO' && unset PYTHONPATH && EXPECTED_PYTHONPATH='CYGPATH_-w_$GATE_REPO/src' PATH='$GATE_BIN' bash scripts/gate.sh"
+
+setup_gate_fixture gate-pythonpath-src
+(
+  cd "$GATE_REPO" || exit 1
+  mkdir -p src scripts/gate.d
+  printf 'placeholder\n' >src/.keep
+  cat >scripts/gate.d/check-pythonpath.sh <<'EOF'
+#!/usr/bin/env bash
+root=$(git rev-parse --show-toplevel)
+if [[ -n "${EXPECTED_PYTHONPATH:-}" && "${PYTHONPATH:-}" != "$EXPECTED_PYTHONPATH" ]]; then
+  echo "unexpected PYTHONPATH: ${PYTHONPATH:-}" >&2
+  exit 1
+fi
+case ":${PYTHONPATH:-}:" in
+  *":$root/src:"*) exit 0 ;;
+  *) echo "PYTHONPATH missing repo src: ${PYTHONPATH:-}" >&2; exit 1 ;;
+esac
+EOF
+  git add -A
+  git commit -qm pythonpath-src
+)
+check "gate exports repo src on PYTHONPATH for hooks when src exists" bash -c "cd '$GATE_REPO' && PATH='$GATE_BIN' bash scripts/gate.sh"
+check "gate prepends repo src to a preset POSIX PYTHONPATH" bash -c "cd '$GATE_REPO' && EXPECTED_PYTHONPATH='$GATE_REPO/src:/keep/me' PYTHONPATH=/keep/me PATH='$GATE_BIN' bash scripts/gate.sh"
+
+setup_gate_fixture gate-pythonpath-nosrc
+(
+  cd "$GATE_REPO" || exit 1
+  mkdir -p scripts/gate.d
+  cat >scripts/gate.d/check-nopythonpath.sh <<'EOF'
+#!/usr/bin/env bash
+root=$(git rev-parse --show-toplevel)
+case ":${PYTHONPATH:-}:" in
+  *":$root/src:"*) echo "unexpected src on PYTHONPATH: ${PYTHONPATH:-}" >&2; exit 1 ;;
+  *) exit 0 ;;
+esac
+EOF
+  git add -A
+  git commit -qm no-src
+)
+check "gate leaves PYTHONPATH untouched without src" bash -c "cd '$GATE_REPO' && PATH='$GATE_BIN' bash scripts/gate.sh"
+
 setup_gate_fixture gate-node-missing
 (
   cd "$GATE_REPO" || exit 1
@@ -2239,7 +2310,7 @@ check "tag-after-merge refuses when origin/main advanced past the release" bash 
 # shellcheck disable=SC2317,SC2329 # Invoked indirectly by check.
 test_install() (
   local mode="$1" home_dir cfg entry target before valid=1 original_root=$ROOT
-  local install_root
+  local install_root fakebin real_ln
   HOME=$(mktemp -d)
   export HOME
   home_dir=$HOME
@@ -2303,6 +2374,38 @@ test_install() (
       grep -Fq 'Usage:' "$HOME/help" || exit 1
       env -u CLAUDE_CONFIG_DIR "$install_root/harness/bin/harness" install -h
       ;;
+    copyln|failln|msys)
+      fakebin="$HOME/fakebin"
+      mkdir -p "$fakebin"
+      real_ln=$(command -v ln)
+      if [[ "$mode" == copyln ]]; then
+        cat >"$fakebin/ln" <<'EOF'
+#!/usr/bin/env bash
+source=${@: -2:1}
+target=${!#}
+cp -R "$source" "$target"
+EOF
+      elif [[ "$mode" == failln ]]; then
+        printf '#!/usr/bin/env bash\nexit 1\n' >"$fakebin/ln"
+      else
+        cat >"$fakebin/ln" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$MSYS" >'$HOME/msys'
+'$real_ln' "\$@"
+EOF
+      fi
+      chmod +x "$fakebin/ln"
+      if [[ "$mode" == msys ]]; then
+        PATH="$fakebin:$PATH" env -u CLAUDE_CONFIG_DIR -u MSYS "$install_root/harness/bin/harness" install || exit 1
+        [[ $(cat "$HOME/msys") == *winsymlinks:nativestrict ]] || exit 1
+        MSYS=noglob PATH="$fakebin:$PATH" env -u CLAUDE_CONFIG_DIR "$install_root/harness/bin/harness" install || exit 1
+        [[ $(cat "$HOME/msys") == 'noglob winsymlinks:nativestrict' ]]
+      else
+        PATH="$fakebin:$PATH" env -u CLAUDE_CONFIG_DIR "$install_root/harness/bin/harness" install 2>"$HOME/err"
+        [[ $? -eq 1 ]] || exit 1
+        grep -Fq "could not create symlink: $HOME/.local/bin/harness" "$HOME/err"
+      fi
+      ;;
   esac
 )
 check "install fresh links resolve every skill, agent and dispatcher" test_install fresh
@@ -2311,6 +2414,9 @@ check "install replaces directory symlink without writing into old directory" te
 check "install conflicts name every path and create no links" test_install conflict
 check "install respects CLAUDE_CONFIG_DIR without creating default config" test_install override
 check "install help and extra arguments have documented exit codes" test_install arguments
+check "install rejects a copy returned by ln" test_install copyln
+check "install reports a failing ln" test_install failln
+check "install requests strict native MSYS symlinks" test_install msys
 
 # A successful dispatch proves the missing-contract marker assertion can fail.
 setup_agent_exec_fixture agent-contract dirty

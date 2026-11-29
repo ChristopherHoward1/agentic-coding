@@ -17,6 +17,27 @@ source "$HERE/lib/project.sh"
 resolve_project
 cd "$PROJECT_ROOT" || exit 2
 
+# Make the checkout under test importable regardless of where a global editable
+# install points. A new src/<pkg> module added in a worktree is otherwise invisible
+# (`import <pkg>` resolves to whichever checkout last ran `pip install -e`, usually the
+# primary), so the gate fails to import it even though the file exists. Prepend, don't
+# replace, so an inherited PYTHONPATH survives; guarded on src/ so non-src repos are unaffected.
+if [[ -d "$PROJECT_ROOT/src" ]]; then
+  if command -v cygpath >/dev/null; then
+    # Windows: hand native Python a Windows-form ';' list. MSYS skips its automatic POSIX→Windows conversion for
+    # values it cannot parse (e.g. a path containing an apostrophe), which silently drops the entry.
+    src_entry=$(cygpath -w "$PROJECT_ROOT/src")
+    inherited=${PYTHONPATH:-}
+    if [[ -n "$inherited" && "$inherited" != *";"* && ! "$inherited" =~ ^[A-Za-z]: ]]; then
+      # POSIX ':' list → Windows ';' list. Known edge: a POSIX list starting with a 1-letter dir ("a:b") reads as a drive.
+      inherited=$(cygpath -wp "$inherited")
+    fi
+    export PYTHONPATH="${src_entry}${inherited:+;$inherited}"
+  else
+    export PYTHONPATH="$PROJECT_ROOT/src${PYTHONPATH:+:$PYTHONPATH}"
+  fi
+fi
+
 gate_branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || gate_branch=
 gate_sha=$(git rev-parse --verify HEAD 2>/dev/null) || gate_sha=
 gate_common=$(git rev-parse --git-common-dir 2>/dev/null) || gate_common=
