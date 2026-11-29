@@ -123,6 +123,11 @@ Give every non-final test command an explicit exit: `[[ ... ]] || return 1` insi
 checks to review. The implementer's five mutations each still failed a case, so the evidence
 looked complete; the reviewer's mutations of mid-body checks passed. Mutate a mid-body check too.
 
+The same applies with no `-e` at all. In a subshell or function without errexit, only the last command's status counts.
+Appending a step after an assertion that used to be last makes that assertion inert. In `release-friction-fixes`
+(v2026.11.12), a followup added an `if` after the install message `grep`, and a message mutation then passed 9/0. When a
+followup edits a test body, re-run that test's mutations; the first round's evidence no longer covers it.
+
 ## Advance a fixture's origin from a separate clone
 
 To make origin move while the work repo's `refs/remotes/origin/<b>` stays stale (a "pushed but not fetched" case), push from a **separate clone** of the bare origin. Do not push from the work repo or one of its worktrees, even by URL. Git 2.56, on CI's Ubuntu, updates the local tracking ref on a push to a URL that matches a configured remote's URL; local git 2.47 doesn't. So the case passes locally and fails only on CI:
