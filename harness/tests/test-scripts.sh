@@ -2405,7 +2405,7 @@ EOF
       else
         PATH="$fakebin:$PATH" env -u CLAUDE_CONFIG_DIR "$install_root/harness/bin/harness" install 2>"$HOME/err"
         [[ $? -eq 1 ]] || exit 1
-        grep -Fq "could not create symlink: $HOME/.local/bin/harness" "$HOME/err"
+        grep -Fq "could not create symlink: $HOME/.local/bin/harness" "$HOME/err" || exit 1
         if [[ "$mode" == copyln ]]; then
           [[ ! -e "$HOME/.local/bin/harness" && ! -L "$HOME/.local/bin/harness" ]] || exit 1
         fi
