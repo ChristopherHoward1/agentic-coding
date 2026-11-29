@@ -17,6 +17,17 @@ source "$HERE/lib/project.sh"
 resolve_project
 cd "$PROJECT_ROOT" || exit 2
 
+gate_branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) || gate_branch=
+gate_sha=$(git rev-parse --verify HEAD 2>/dev/null) || gate_sha=
+gate_common=$(git rev-parse --git-common-dir 2>/dev/null) || gate_common=
+gate_dirty=$(git --no-optional-locks status --porcelain -- ':/' ':(exclude,top)work' 2>/dev/null)
+gate_clean=clean
+[[ -n "$gate_dirty" ]] && gate_clean=dirty
+record_gate() {
+  [[ -n "$gate_branch" && -n "$gate_sha" && -n "$gate_common" ]] || return 0
+  (printf '%s %s %s\n' "$1" "$gate_sha" "$gate_clean" >"$gate_common/harness-gate-${gate_branch//\//_}") 2>/dev/null || :
+}
+
 fail=0
 fail_message() {
   echo "GATE: FAIL — fix everything marked ✗ above."
@@ -69,6 +80,7 @@ if [[ ${#missing_required[@]} -gt 0 ]]; then
     echo "✗ missing required tool: $tool"
   done
   fail_message
+  record_gate FAIL
   exit 1
 fi
 
@@ -157,4 +169,5 @@ if [[ $fail -eq 0 ]]; then
 else
   fail_message
 fi
+if [[ $fail -eq 0 ]]; then record_gate PASS; else record_gate FAIL; fi
 exit $fail

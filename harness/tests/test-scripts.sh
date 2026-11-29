@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck disable=SC2016,SC2030,SC2031
 # Smoke tests for the deterministic layer. Run from repo root: bash harness/tests/test-scripts.sh
 # TEST_FILTER=<ERE> runs only the cases whose description matches (for mutation
 # runs). The gate always runs the whole suite: its hook clears TEST_FILTER.
@@ -3427,6 +3428,91 @@ STUB
 )
 for scenario in config-urls no-slugs invalid duplicate resolve-fail tracked registry worktree unapproved stacked decision dirty branch lock integration empty no-timeout dry run decision-worktree ready archi-stale timeout tag release-commit local-commit local-last fast-forward sync-fail dirty-after branch-after remote push-url revalidate interrupt interrupt-remote interrupt-snapshot-fail snapshot-fail quoted pull-ref; do
   check "night $scenario" night_case "$scenario"
+done
+
+# --- statusline and gate records
+# shellcheck disable=SC2329
+status_gate_case() (
+  local scenario=$1 repo bin sha record out base rc base_rc
+  setup_gate_fixture "status-gate-$scenario"
+  repo=$GATE_REPO bin=$GATE_BIN
+  cd "$repo" || exit 1
+  git checkout -qb wt/x
+  sha=$(git rev-parse HEAD)
+  record="$repo/.git/harness-gate-wt_x"
+  case "$scenario" in
+    fail|hook) mkdir -p scripts/gate.d; if [[ $scenario == fail ]]; then printf 'exit 1\n' >scripts/gate.d/check.sh; else printf 'echo x > leftover\n' >scripts/gate.d/check.sh; fi; git add scripts/gate.d; git commit -qm hook; sha=$(git rev-parse HEAD) ;;
+    dirty) echo x > change ;;
+    work) mkdir -p work/x; echo x >work/x/plan.md ;;
+    linked) git worktree add -q "$repo-linked" wt/x 2>/dev/null && exit 1; git checkout -q main; git worktree add -q "$repo-linked" wt/x; cd "$repo-linked" || exit 1 ;;
+    detached) git checkout -q --detach ;;
+    unborn) git checkout -q --orphan unborn; git rm -q -r --cached . ;;
+  esac
+  rc=0; out=$(PATH="$bin" bash "$repo/scripts/gate.sh" 2>&1) || rc=$?
+  case "$scenario" in
+    pass|linked|hook|work) [[ $rc == 0 && $(cat "$record") == "PASS $sha clean" ]] ;;
+    fail) [[ $rc != 0 && $(cat "$record") == "FAIL $sha clean" ]] ;;
+    dirty) [[ $rc == 0 && $(cat "$record") == "PASS $sha dirty" ]] ;;
+    detached|unborn) [[ ! -e "$record" && ! -e "$repo/.git/harness-gate-HEAD" && ! -e "$repo/.git/harness-gate-unborn" ]] ;;
+    preflight) rc=0; out=$(GATE_REQUIRED_TOOLS=missingtool PATH="$bin" bash scripts/gate.sh 2>&1) || rc=$?; [[ $rc != 0 && $(cat "$record") == "FAIL $sha clean" ]] ;;
+    unwritable) base=$out; base_rc=$rc; rm -f "$record"; mkdir "$record"; rc=0; out=$(PATH="$bin" bash scripts/gate.sh 2>&1) || rc=$?; [[ $rc == "$base_rc" && $out == "$base" ]] ;;
+  esac
+)
+for scenario in pass fail dirty linked detached unborn preflight hook work unwritable; do
+  check "status gate $scenario" status_gate_case "$scenario"
+done
+
+# shellcheck disable=SC2329
+status_line_case() (
+  local scenario=$1 repo="$TMP/status-line-$1/repo" wt="$TMP/status-line-$1/wt" json out sha record expected bin tool
+  mkdir -p "$repo"
+  git init -q -b main "$repo"
+  git -C "$repo" config user.name Tester
+  git -C "$repo" config user.email tester@example.com
+  printf 'profile: software\n' >"$repo/config.yaml"
+  git -C "$repo" add . && git -C "$repo" commit -qm init
+  mkdir -p "$repo/work/u"
+  printf 'Plan verdict: APPROVE\n' >"$repo/work/u/plan.md"
+  git -C "$repo" checkout -qb wt/u
+  git -C "$repo" add work/u/plan.md && git -C "$repo" commit -qm plan
+  git -C "$repo" checkout -q main
+  git -C "$repo" worktree add -q "$wt" wt/u
+  mkdir -p "$repo/work/u"
+  printf 'Plan verdict: APPROVE\n' >"$repo/work/u/plan.md"
+  printf '1\n' >"$repo/work/u/review-round"
+  sha=$(git -C "$wt" rev-parse HEAD)
+  record="$repo/.git/harness-gate-wt_u"
+  printf 'PASS %s clean\n' "$sha" >"$record"
+  json=$(printf '{"workspace":{"current_dir":"%s"},"cost":{"total_cost_usd":1.234}}' "$repo")
+  expected='u · review · next: /3-review · gate pass · $1.23'
+  case "$scenario" in
+    fail) printf 'FAIL %s clean\n' "$sha" >"$record"; expected='u · review · next: /3-review · gate fail · $1.23' ;;
+    work-pass|work-fail) [[ $scenario == work-pass ]] || { printf 'FAIL %s clean\n' "$sha" >"$record"; expected='u · review · next: /3-review · gate fail · $1.23'; }; echo x >"$wt/work/u/note"; git -C "$wt" add work && git -C "$wt" commit -qm note ;;
+    outside) echo x >"$wt/code"; git -C "$wt" add code && git -C "$wt" commit -qm code; expected='u · review · next: /3-review · gate stale · $1.23' ;;
+    missing-sha) printf 'PASS deadbeef clean\n' >"$record"; expected='u · review · next: /3-review · gate stale · $1.23' ;;
+    dirty) printf 'PASS %s dirty\n' "$sha" >"$record"; expected='u · review · next: /3-review · gate stale · $1.23' ;;
+    none) rm "$record"; expected='u · review · next: /3-review · gate none · $1.23' ;;
+    suppress) rm "$repo/work/u/review-round"; expected='u · review · gate pass · $1.23' ;;
+    retain) rm "$repo/work/u/review-round"; printf 'FAIL %s clean\n' "$sha" >"$record"; expected='u · review · next: run harness gate · gate fail · $1.23' ;;
+    linked|retro) [[ $scenario != retro ]] || git -C "$repo" worktree add -qb wt/retro-x "$TMP/status-line-$scenario/retro" main; [[ $scenario != retro ]] || wt="$TMP/status-line-$scenario/retro"; json=$(printf '{"workspace":{"current_dir":"%s"},"cost":{"total_cost_usd":1.234}}' "$wt"); expected='$1.23' ;;
+    tracked) git -C "$repo" add work/u/plan.md && git -C "$repo" commit -qm tracked; expected='no unit in flight · $1.23' ;;
+    multiple) mkdir -p "$repo/work/a"; printf 'Plan verdict: APPROVE\n' >"$repo/work/a/plan.md"; expected='a implement, u review · $1.23' ;;
+    empty) rm -rf "$repo/work"; expected='no unit in flight · $1.23' ;;
+    registry|duplicate) mkdir -p "$HARNESS_HOME/projects/$scenario"; printf 'root=%s\n' "$repo" >"$HARNESS_HOME/projects/$scenario/project"; if [[ $scenario == duplicate ]]; then mkdir -p "$HARNESS_HOME/projects/second"; cp "$HARNESS_HOME/projects/$scenario/project" "$HARNESS_HOME/projects/second/project"; fi; expected='$1.23' ;;
+    plain) rm -rf "$repo/work"; rm "$repo/config.yaml"; expected='$1.23' ;;
+    outside-dir) json=$(printf '{"workspace":{"current_dir":"%s"},"cost":{"total_cost_usd":1.234}}' "$TMP"); expected='$1.23' ;;
+    invalid) json='not json'; expected='u · review · next: /3-review · gate pass' ;;
+    input-empty) json=; expected='u · review · next: /3-review · gate pass' ;;
+    state-fail) git -C "$wt" rm -q work/u/plan.md && git -C "$wt" commit -qm remove-plan; expected='u · state unknown · $1.23' ;;
+    no-jq) bin="$TMP/status-line-$scenario/bin"; mkdir "$bin"; for tool in bash git awk dirname cat grep; do ln -s "$(command -v "$tool")" "$bin/$tool"; done; expected='u · review · next: /3-review · gate pass' ;;
+  esac
+  cd "$repo" || exit 1
+  if [[ $scenario == no-jq ]]; then out=$(printf '%s' "$json" | PATH="$bin" bash "$ROOT/harness/scripts/statusline.sh") || exit 1
+  else out=$(printf '%s' "$json" | bash "$ROOT/harness/scripts/statusline.sh") || exit 1; fi
+  [[ "$out" == "$expected" ]]
+)
+for scenario in one fail work-pass work-fail outside missing-sha dirty none suppress retain linked retro tracked multiple empty registry duplicate plain outside-dir invalid input-empty state-fail no-jq; do
+  check "status line $scenario" status_line_case "$scenario"
 done
 
 # --- gate.sh runs and exits cleanly on this repo

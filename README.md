@@ -125,6 +125,7 @@ harness/scripts/     the deterministic layer:
                        demo.sh        run a plan's ## Demonstration block
                        archi-fresh.sh ARCHI.md freshness check
                        night.sh       run approved units unattended through review
+                       statusline.sh  show unit, gate result and session cost
                        state.sh       derive a work unit's stage and next action
                        release.sh     preconditions, version/changelog, tag-after-merge
 harness/examples/    opt-in gate hooks
@@ -163,8 +164,18 @@ caffeinate -i harness night a b 2>/dev/null | curl -s -d @- https://ntfy.sh/<top
 
 Diagnostics go to stderr. Cron is not supported yet because macOS privacy protection, SSH agent access, and Keychain login prevent unattended startup.
 
+## Statusline (opt-in)
+
+Add this to Claude Code’s `settings.json`:
+
+```json
+"statusLine": {"type": "command", "command": "harness statusline"}
+```
+
 ## Requirements
 
 - **Claude Code** — the Orchestrator and the reviewer subagents.
 - **An implementer CLI** — default `codex`; set `implementer.command` in `config.yaml` to use anything else (including Claude Code itself).
 - **`git`, `bash`, `timeout`**, and whatever your project's gate needs (`shellcheck`, `ruff`, `pytest`, `cargo`, `go`, …); declare hard prerequisites with `gate.required_tools`. The gate auto-detects the stacks present.
+
+- **`jq`** — optional; enables statusline cost and workspace directory input.
