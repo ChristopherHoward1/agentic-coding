@@ -56,6 +56,7 @@ An end-to-end agentic development framework for a solo developer: skills-driven 
 - 2026-11-26 — A handoff whose footprint includes `harness/tests/test-scripts.sh` cites `knowledge/test-helper-contract.md`. Uncited, the doc doesn't exist for a cold implementer: in `pr-release` the bash 3.2 inert-`[[ ]]` trap it documents recurred and cost a review round — `work/pr-release/retro.md`
 - 2026-11-28 — Re-review rounds mutation-test only the guards changed since the previous round. The rest of the diff gets a normal read, not mutations (Owner call; review latency) — `work/night-queue/retro.md`
 - 2026-11-29 — Release and retro PRs merge only after their checks pass (`gh pr checks <n> --watch`, with a 2-minute wait for checks to register), and only with `gh pr merge <n> --rebase`: a merge commit or a squash moves `Release v<version>` off `origin/main`'s tip and breaks `tag-after-merge` (v2026.11.2), and v2026.11.7 merged with CI still pending — `work/release-friction-fixes/retro.md`
+- 2026-11-29 — When a plan-reviewer's simpler alternative drops part of what was asked for, put the choice to the Owner in the round it is offered. Don't pick the bigger option yourself. In `cost-ledger`, round 1 offered a single orchestrator row. The orchestrator kept the per-stage split instead and spent rounds 2–3 hardening a command parser, which the Owner dropped once asked. Plan review ended up costing about as much as implementation (6.25M vs 6.45M cache-read tokens, `work/cost-ledger/retro.md`)
 
 ## Risks
 
