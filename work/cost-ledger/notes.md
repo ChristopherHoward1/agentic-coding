@@ -59,3 +59,11 @@ Updated the hermetic fixture in [test-scripts.sh](/Users/cboyfly/Documents/repos
 | plan | plan-reviewer | claude-opus-5-5 | 42 | 134969 | 600354 | 39920 |
 missing exit=1
 ```
+
+## Review-round-1 followup summary
+
+Implemented the review fixes in [cost.sh](/Users/cboyfly/Documents/repos/agentic-coding-worktrees/cost-ledger/harness/scripts/cost.sh) and [test-scripts.sh](/Users/cboyfly/Documents/repos/agentic-coding-worktrees/cost-ledger/harness/tests/test-scripts.sh).
+
+The ledger now resolves worktree paths when directories are missing and skips invalid JSONL lines. The fixture covers those cases, a trailing null token event, and the marker and look-ahead boundaries. All three requested mutations failed the fixture and were reverted.
+
+`harness gate` passed: 467 script tests and 6 publish tests. No requested criteria remain partially met. The parquet case was skipped because `pyarrow` was unavailable.
