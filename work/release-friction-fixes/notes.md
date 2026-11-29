@@ -38,3 +38,11 @@ GATE-SRC OK
 Note: add /tmp/tmp.74dFztwNe3/home/.local/bin to PATH
 INSTALL OK
 ```
+
+## Review round 1 followups (2026-11-29)
+
+Followup 1 (codex HIGH: remove the copy left by ln; code-reviewer LOW: canonical gate root in expected values; inline CI-failure rule). Followup 2 (Orchestrator mutation found the copyln/failln message grep vacuous after followup 1: added `|| exit 1`).
+
+WSL gate @c400b4e: 443/0, publish 6/0, GATE: PASS rc=0. Mutations: gate prepend deleted → 6 FAIL; -L block deleted → copyln FAIL; rm deleted → copyln FAIL; message changed → copyln + failln FAIL; SKILL.md reverted → 5 FAIL.
+
+Windows demo on branch: rc=0, GATE: PASS, GATE-SRC OK, INSTALL OK.
