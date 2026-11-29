@@ -1,6 +1,6 @@
 # Release friction fixes from ai_feature_discovery
 
-**Slug:** release-friction-fixes · **Date:** 2026-11-29 · **Status:** approved
+**Slug:** release-friction-fixes · **Date:** 2026-11-29 · **Status:** implemented
 
 ## Goal
 
@@ -201,3 +201,18 @@ mismatch; (2) under `set -e` the `ln` failure needs `if ! ln …`; (3) the pre-e
 setup; (4) check the branch demo output for an unrelated `ruff` failure. Items 1–3 were added to criterion 6. Item 4
 is noted for the Orchestrator's demo check.
 Plan verdict: APPROVE
+
+### Code review
+
+Round 1 (2026-11-29): code-reviewer APPROVE (4 LOW); codex REQUEST CHANGES, 1 HIGH: `install.sh` left the copy that
+`ln` made. Followup 1 fixed the HIGH (remove the non-symlink, test asserts it is gone) plus code-reviewer LOWs 1–2
+(canonical gate root in the expected values; CI-failure rule inlined in `/4-release`). The Orchestrator's mutation
+run then found the copyln/failln message grep vacuous (not the subshell's last command); followup 2 added `|| exit 1`.
+LOWs 3–4 deferred (`deferrals.md`).
+
+Round 2 (2026-11-29, fresh reviewers): both APPROVE. Code-reviewer MEDIUM: ARCHI stale after the followups (step-7
+heal, and the `install.sh` description now says it removes the copy). LOWs (partial install on a mid-loop failure;
+the `rm` relies on the preflight) deferred.
+
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE
