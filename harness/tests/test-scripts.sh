@@ -3644,12 +3644,15 @@ cost_case() (
   root=$(cd -P "$root" && pwd)
   wt="$dir/wt"
   mkdir -p "$dir/claude/projects/test" "$dir/codex/sessions/2026/01/01" "$wt/unit"
-  jq -nc --arg root "$root" '
+  jq -nc --arg root "$root" --arg wt "$wt" '
     def usage($id;$model;$cwd): {type:"assistant",cwd:$cwd,message:{id:$id,model:$model,usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4}}};
     usage("before";"excluded";$root),
     {type:"user",cwd:$root,message:{content:"<command-name>/1-plan</command-name>\n<command-args>prose ledger per unit.</command-args>"}},
     {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/other")}}]}},
     {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Write",input:{file_path:($root+"/work/unit/plan.md")}}]}},
+    {type:"assistant",cwd:$root,message:{id:"exec",model:"claude",usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4},content:[{type:"tool_use",name:"Bash",input:{command:("harness agent-exec "+$wt+"/unit handoff.md")}}]}},
+    {type:"assistant",cwd:$root,message:{id:"review",model:"claude",usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4},content:[{type:"tool_use",name:"Bash",input:{command:"REVIEW_ROUND=1 harness codex-review unit > review.md"}}]}},
+    {type:"assistant",cwd:$root,message:{id:"release",model:"claude",usage:{input_tokens:1,cache_creation_input_tokens:2,cache_read_input_tokens:3,output_tokens:4},content:[{type:"tool_use",name:"Bash",input:{command:"harness release unit"}}]}},
     usage("a";"claude";($root+"/work/unit")), usage("a";"claude";$root), usage("a";"claude";$root), usage("synthetic";"<synthetic>";$root),
     {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Agent",id:"included"}]}},
     {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Skill",input:{skill:"1-plan",args:"other"}}]}}, usage("other";"excluded";$root), {type:"assistant",cwd:$root,message:{content:[{type:"tool_use",name:"Agent",id:"excluded"}]}},
@@ -3697,9 +3700,9 @@ cost_case() (
 | implement | implementer | fan | 4 | 0 | 0 | 0 |
 | review | code-reviewer | code-model | 3 | 0 | 0 | 0 |
 | review | codex-reviewer | review-codex | 4 | 0 | 2 | 1 |
-| all | orchestrator | claude | 2 | 4 | 6 | 8 |
+| all | orchestrator | claude | 5 | 10 | 15 | 20 |
 | all | orchestrator | fallback | 7 | 0 | 0 | 0 |
-| total |  | claude | 2 | 4 | 6 | 8 |
+| total |  | claude | 5 | 10 | 15 | 20 |
 | total |  | claude-impl | 8 | 0 | 0 | 0 |
 | total |  | code-model | 3 | 0 | 0 | 0 |
 | total |  | codex | 6 | 0 | 4 | 2 |
