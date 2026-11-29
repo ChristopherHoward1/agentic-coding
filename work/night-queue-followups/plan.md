@@ -1,6 +1,6 @@
 # Night queue follow-ups: unreached units, interrupt fact checks, pinned interrupt test
 
-**Slug:** night-queue-followups · **Date:** 2026-11-29 · **Status:** approved
+**Slug:** night-queue-followups · **Date:** 2026-11-29 · **Status:** implemented
 
 ## Goal
 
@@ -229,3 +229,14 @@ Round 2 (plan-reviewer): APPROVE, with 5 LOW findings. All were applied:
 - a note that the no-wait mutation depends on timing.
 
 Plan verdict: APPROVE
+
+Code review round 1: both APPROVE.
+- The Claude reviewer ran the gate and the demo, and all four planned mutations plus two extras; each failed its named cases. It also confirmed with `ps` that no `sleep 600` or `timeout` process was left behind after the mutation runs.
+- Codex raised one MEDIUM, deferred (deferrals.md): a signal between a unit's line and its bookkeeping can duplicate the line. The Claude reviewer raised the same race as a LOW.
+- LOWs for awareness:
+  - the marker can be set just before the session starts (by design: step 1);
+  - the `night_case` shellcheck comment lost "Fixture strings are literal;";
+  - `config-urls` and the demo don't isolate a global `~/.gitconfig` `insteadOf`;
+  - `read -ra` reads only the first line of `jobs -p`, which is correct while the session is the only job.
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE
