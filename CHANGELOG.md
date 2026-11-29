@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.11.10] - 2026-11-29
+
+- `harness night` now gives every requested unit a line when a run aborts (`not run`, or `needs attention (not classified)` for a unit whose session ran). An interrupted unit gets the remote and tag checks, and the summary counts skipped and not-run units. The interrupt test now pins the kill and the wait, and `night.command` blocks pushes to the three standard GitHub URL forms (scp, `ssh://git@`, `https://`).
+- Confirm-delta: none
+
 ## [2026.11.9] - 2026-11-28
 
 - `harness night <slug>...` runs approved units through `/2-implement` and `/3-review` unattended. It stops before release, records the questions it needs answered in `.decision.md`, checks that nothing was pushed or tagged, and prints a summary to pipe to a notifier.
