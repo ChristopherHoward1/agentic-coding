@@ -46,6 +46,7 @@ eligibility() {
   [[ -z $parent ]] || { echo "$slug is stacked"; return 1; }
   [[ ! -e work/$slug/.decision.md ]] || { echo "$slug has a pending decision"; return 1; }
 }
+slugs=("$@")
 seen=" "
 for slug in "$@"; do
   [[ $seen != *" $slug "* ]] || refuse "duplicate slug: $slug"
@@ -62,13 +63,27 @@ logdir="$base/$(date +%Y-%m-%d-%H%M%S)"
 if ! mkdir "$logdir"; then refuse "cannot create log directory: $logdir"; fi
 digest="$logdir/digest.md"
 : > "$digest"
-ready=0; decision=0; attention=0
+ready=0; decision=0; attention=0; skipped=0; not_run=0
+in_flight=
+completed=0
 summary() {
   printf 'ready for /4-release: %s\nneeds decision: %s\nneeds attention: %s\n' "$ready" "$decision" "$attention"
+  printf 'skipped: %s\nnot run: %s\n' "$skipped" "$not_run"
   cat "$digest"
   printf 'digest: %s\n' "$digest"
 }
-abort() { echo "aborted: $*" >> "$digest"; echo "aborted: $*" >&2; summary; exit 1; }
+abort() {
+  trap '' INT TERM
+  if [[ -n $in_flight ]]; then
+    echo "$in_flight: needs attention (not classified)" >> "$digest"
+    attention=$((attention+1)); completed=$((completed+1)); in_flight=
+  fi
+  while [[ $completed -lt ${#slugs[@]} ]]; do
+    echo "${slugs[$completed]}: not run" >> "$digest"
+    not_run=$((not_run+1)); completed=$((completed+1))
+  done
+  echo "aborted: $*" >> "$digest"; echo "aborted: $*" >&2; summary; exit 1
+}
 precheck() {
   git diff --quiet HEAD || return 1
   [[ $(git branch --show-current) == main ]] || return 1
@@ -86,10 +101,36 @@ snapshot_remotes() {
     done <<< "$urls"
   done
 }
-timeout_pid=''
+fact_check() {
+  fact_error="remote snapshot failed"
+  snapshot_remotes > "$logdir/remotes.after" || return 1
+  if ! cmp -s "$logdir/remotes.before" "$logdir/remotes.after"; then
+    fact='remote changed'; return 0
+  fi
+  fact_error="tag snapshot failed"
+  git tag -l | LC_ALL=C sort > "$logdir/tags.after" || return 1
+  fact=''
+  if LC_ALL=C comm -13 "$logdir/tags.before" "$logdir/tags.after" | grep -q .; then fact='release attempted'; fi
+  if git show-ref --verify --quiet "refs/heads/wt/$slug"; then
+    fact_error="cannot inspect release commits: $slug"
+    commits=$(git log --format=%s "origin/main..wt/$slug") || return 1
+    if grep -q '^Release v' <<<"$commits"; then fact='release attempted'; fi
+  fi
+}
 interrupt() {
   trap '' INT TERM
-  if [[ -n $timeout_pid ]]; then kill -TERM "$timeout_pid" 2>/dev/null || :; wait "$timeout_pid" 2>/dev/null || :; fi
+  local pids=() pid
+  read -ra pids <<< "$(jobs -p)"
+  if [[ ${#pids[@]} -gt 0 ]]; then
+    kill -TERM "${pids[@]}" 2>/dev/null || :
+    for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || :; done
+  fi
+  if [[ -n $in_flight ]]; then
+    if ! fact_check; then fact='fact check failed'; fi
+    if [[ -n $fact ]]; then fact=" ($fact)"; fi
+    echo "$slug: interrupted$fact" >> "$digest"
+    attention=$((attention+1)); completed=$((completed+1)); in_flight=
+  fi
   abort 'interrupted'
 }
 trap interrupt INT TERM
@@ -98,6 +139,7 @@ for slug in "$@"; do
   precheck || abort 'primary checkout failed precheck'
   if ! reason=$(eligibility "$slug"); then
     printf '%s: skipped (%s)\n' "$slug" "$reason" >> "$digest"
+    skipped=$((skipped+1)); completed=$((completed+1))
     continue
   fi
   snapshot_remotes > "$logdir/remotes.before" || abort 'remote snapshot failed'
@@ -106,25 +148,17 @@ for slug in "$@"; do
   # Slugs and paths are substituted literally rather than interpreted by sed.
   NIGHT_SLUG="$slug" NIGHT_PATH="$decision_path" awk 'BEGIN {slug=ENVIRON["NIGHT_SLUG"]; path=ENVIRON["NIGHT_PATH"]} function replace(s, needle, value, i) { while ((i=index(s,needle))) s=substr(s,1,i-1) value substr(s,i+length(needle)); return s } {print replace(replace($0,"{{SLUG}}",slug),"{{DECISION_PATH}}",path)}' "$HERE/lib/night-prompt.md" > "$logdir/prompt"
   rc=0
+  in_flight=$slug
   timeout -k 60s "$unit_timeout" bash -c "$night_command" < "$logdir/prompt" > "$logdir/$slug.log" 2>&1 &
-  timeout_pid=$!
-  wait "$timeout_pid" || rc=$?
-  timeout_pid=''
-  snapshot_remotes > "$logdir/remotes.after" || abort 'remote snapshot failed'
-  if ! cmp -s "$logdir/remotes.before" "$logdir/remotes.after"; then
+  wait "$!" || rc=$?
+  fact_check || abort "$fact_error"
+  if [[ $fact == 'remote changed' ]]; then
     echo "$slug: remote changed" >> "$digest"
-    attention=$((attention+1))
+    attention=$((attention+1)); completed=$((completed+1)); in_flight=
     abort 'remote changed'
   fi
-  git tag -l | LC_ALL=C sort > "$logdir/tags.after" || abort 'tag snapshot failed'
-  release=false
-  if LC_ALL=C comm -13 "$logdir/tags.before" "$logdir/tags.after" | grep -q .; then release=true; fi
-  if git show-ref --verify --quiet "refs/heads/wt/$slug"; then
-    commits=$(git log --format=%s "origin/main..wt/$slug") || abort "cannot inspect release commits: $slug"
-    if grep -q '^Release v' <<<"$commits"; then release=true; fi
-  fi
   state=$(bash "$HERE/state.sh" "$slug" 2>/dev/null) || state=''
-  if $release; then
+  if [[ $fact == 'release attempted' ]]; then
     outcome='needs attention (release attempted)'; attention=$((attention+1))
   elif [[ -e $decision_path ]]; then
     outcome='needs decision'; decision=$((decision+1))
@@ -140,6 +174,7 @@ for slug in "$@"; do
     outcome="needs attention (exit $rc; stage: ${stage:-unknown}; next action: ${next:-unknown})"; attention=$((attention+1))
   fi
   printf '%s: %s\n' "$slug" "$outcome" >> "$digest"
+  completed=$((completed+1)); in_flight=
 done
 precheck || abort 'primary checkout failed precheck'
 summary
