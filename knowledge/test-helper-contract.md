@@ -141,3 +141,7 @@ A case that signals a script under test and waits for it can race. Plan review f
 - **The stub's cleanup must ignore the signal.** `timeout` sends the signal to the whole process group, both GNU (CI) and BSD (macOS). A stub handler that runs `sleep 2; git tag x` gets its `sleep` killed at once unless the handler begins with `trap "" TERM`. Then the "no wait" mutation can race to a pass.
 - **Bound the wait, and clean up on a miss with KILL.** Poll for the script to exit, about 10s against a 600s stub. On a miss, send `kill -KILL` to the script (its handler may ignore TERM), `pkill -KILL -P` to the stub's children, and `kill -KILL` to the stub, then fail. Never let a case wait out the stub.
 - **Leftover processes have to be checked outside codex's sandbox.** It denies `ps` and `pgrep`, and its mutation runs left two `sleep 600` orphans. Have the orchestrator run `pgrep -fl 'sleep 600'` after dispatch, and leave the inventory criterion to the Claude reviewer.
+
+## An optional tool must not become a gate requirement
+
+`harness gate` runs this suite, so a case that needs an optional tool makes that tool required for every gate run. In `statusline` (v2026.11.11), codex's round-1 HIGH caught 21 cost cases that needed `jq`, which the README calls optional. Cases that need an optional tool skip when it is missing. Exactly one case removes the tool on purpose: it builds a bin folder of links that leaves the tool out, the way `setup_gate_fixture` builds `GATE_BIN`. Editing `PATH` isn't enough on macOS, where `/usr/bin` holds `jq` alongside `git`.
