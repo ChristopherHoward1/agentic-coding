@@ -132,3 +132,12 @@ To make origin move while the work repo's `refs/remotes/origin/<b>` stays stale 
     git -C "$REG/other" push -q origin "$sha":main
 
 `pr-release` (v2026.11.5) lost a release-PR CI run, a traced debug PR and a dropped release commit to this.
+
+## Testing a signal handler
+
+A case that signals a script under test and waits for it can race. Plan review for `night-queue-followups` (v2026.11.10) found four such races in a round. Each one either fails the case for no reason or lets a mutation pass:
+
+- **Order the stub's setup so the readiness file comes last.** The test signals as soon as the stub's PID file appears. Set the stub's trap first, then fork any long `sleep`, then write the PID file. Otherwise the signal can land before the trap is set, or before the child exists, leaving it orphaned. Any action the case later checks for (a push, a `set-url`) must also finish before the PID file is written.
+- **The stub's cleanup must ignore the signal.** `timeout` sends the signal to the whole process group, both GNU (CI) and BSD (macOS). A stub handler that runs `sleep 2; git tag x` gets its `sleep` killed at once unless the handler begins with `trap "" TERM`. Then the "no wait" mutation can race to a pass.
+- **Bound the wait, and clean up on a miss with KILL.** Poll for the script to exit, about 10s against a 600s stub. On a miss, send `kill -KILL` to the script (its handler may ignore TERM), `pkill -KILL -P` to the stub's children, and `kill -KILL` to the stub, then fail. Never let a case wait out the stub.
+- **Leftover processes have to be checked outside codex's sandbox.** It denies `ps` and `pgrep`, and its mutation runs left two `sleep 600` orphans. Have the orchestrator run `pgrep -fl 'sleep 600'` after dispatch, and leave the inventory criterion to the Claude reviewer.
