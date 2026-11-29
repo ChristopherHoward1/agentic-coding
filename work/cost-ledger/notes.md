@@ -7,3 +7,26 @@ Implemented `harness cost <slug>` and added the retro, README, and architecture 
 Validation passed: `harness gate` reported 467 script tests and 6 publish tests passing. `harness archi-fresh` passed, and the pinned `statusline` and `notebook-gate` demonstration totals matched.
 
 The hermetic fixture covers most requested cases, but it does **not** include an explicit plain Bash `harness …` tool-use entry with usage after the plan write. That acceptance criterion is therefore only partially met. No out-of-scope files were changed.
+
+## Demo (dispatch 1, exit 0)
+
+```
+| Stage | Actor | Model | Input | Cache write | Cache read | Output |
+|---|---|---|---|---|---|---|
+| plan | plan-reviewer | claude-opus-5-5 | 84 | 261293 | 1144235 | 63922 |
+| implement | implementer | gpt-6.1-terra | 107970 | 0 | 6080128 | 16811 |
+| review | code-reviewer | claude-opus-5-5 | 64 | 109342 | 1280826 | 23369 |
+| review | codex-reviewer | gpt-6.1-terra | 51300 | 0 | 328192 | 1768 |
+| all | orchestrator | claude-opus-5-5 | 170 | 98038 | 16537957 | 55714 |
+| total |  | claude-opus-5-5 | 318 | 468673 | 18963018 | 143005 |
+| total |  | gpt-6.1-terra | 159270 | 0 | 6408320 | 18579 |
+| all | orchestrator | claude-opus-5-5 | 170 | 98038 | 16537957 | 55714 |
+| implement | implementer | gpt-6.1-terra | 107970 | 0 | 6080128 | 16811 |
+| review | codex-reviewer | gpt-6.1-terra | 51300 | 0 | 328192 | 1768 |
+| plan | plan-reviewer | claude-opus-5-5 | 84 | 261293 | 1144235 | 63922 |
+| review | code-reviewer | claude-opus-5-5 | 64 | 109342 | 1280826 | 23369 |
+| total |  | claude-opus-5-5 | 318 | 468673 | 18963018 | 143005 |
+| total |  | gpt-6.1-terra | 159270 | 0 | 6408320 | 18579 |
+| plan | plan-reviewer | claude-opus-5-5 | 42 | 134969 | 600354 | 39920 |
+missing exit=1
+```
