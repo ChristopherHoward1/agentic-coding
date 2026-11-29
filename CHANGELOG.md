@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.11.12] - 2026-11-29
+
+- `harness gate` puts a Python project's own `src/` first on `PYTHONPATH` (Windows-safe). `harness install`
+- Confirm-delta: none
+
 ## [2026.11.11] - 2026-11-29
 
 - `harness statusline` prints the in-flight unit, its stage and next action, the last gate result on its branch, and the session cost for Claude Code's `statusLine`. `harness gate` now records its result in the git common dir.
