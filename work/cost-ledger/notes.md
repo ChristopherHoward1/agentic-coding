@@ -67,3 +67,26 @@ Implemented the review fixes in [cost.sh](/Users/cboyfly/Documents/repos/agentic
 The ledger now resolves worktree paths when directories are missing and skips invalid JSONL lines. The fixture covers those cases, a trailing null token event, and the marker and look-ahead boundaries. All three requested mutations failed the fixture and were reverted.
 
 `harness gate` passed: 467 script tests and 6 publish tests. No requested criteria remain partially met. The parquet case was skipped because `pyarrow` was unavailable.
+
+## Demo (review followup 1, exit 0)
+
+```
+| Stage | Actor | Model | Input | Cache write | Cache read | Output |
+|---|---|---|---|---|---|---|
+| plan | plan-reviewer | claude-opus-5-5 | 84 | 261293 | 1144235 | 63922 |
+| implement | implementer | gpt-6.1-terra | 107970 | 0 | 6080128 | 16811 |
+| review | code-reviewer | claude-opus-5-5 | 64 | 109342 | 1280826 | 23369 |
+| review | codex-reviewer | gpt-6.1-terra | 51300 | 0 | 328192 | 1768 |
+| all | orchestrator | claude-opus-5-5 | 170 | 98038 | 16537957 | 55714 |
+| total |  | claude-opus-5-5 | 318 | 468673 | 18963018 | 143005 |
+| total |  | gpt-6.1-terra | 159270 | 0 | 6408320 | 18579 |
+| all | orchestrator | claude-opus-5-5 | 170 | 98038 | 16537957 | 55714 |
+| implement | implementer | gpt-6.1-terra | 107970 | 0 | 6080128 | 16811 |
+| review | codex-reviewer | gpt-6.1-terra | 51300 | 0 | 328192 | 1768 |
+| plan | plan-reviewer | claude-opus-5-5 | 84 | 261293 | 1144235 | 63922 |
+| review | code-reviewer | claude-opus-5-5 | 64 | 109342 | 1280826 | 23369 |
+| total |  | claude-opus-5-5 | 318 | 468673 | 18963018 | 143005 |
+| total |  | gpt-6.1-terra | 159270 | 0 | 6408320 | 18579 |
+| plan | plan-reviewer | claude-opus-5-5 | 42 | 134969 | 600354 | 39920 |
+missing exit=1
+```
