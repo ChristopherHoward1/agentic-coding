@@ -35,9 +35,17 @@ for target in "${targets[@]}"; do
 done
 [[ $conflict -eq 0 ]] || exit 1
 # ponytail: removed entries leave old links; add explicit pruning when entries are removed.
+export MSYS="${MSYS:+$MSYS }winsymlinks:nativestrict"
 for ((i=0; i<${#sources[@]}; i++)); do
   mkdir -p "$(dirname "${targets[$i]}")"
-  ln -sfn "${sources[$i]}" "${targets[$i]}"
+  if ! ln -sfn "${sources[$i]}" "${targets[$i]}"; then
+    echo "Error: could not create symlink: ${targets[$i]} (on Windows, enable Developer Mode)" >&2
+    exit 1
+  fi
+  if [[ ! -L "${targets[$i]}" ]]; then
+    echo "Error: could not create symlink: ${targets[$i]} (on Windows, enable Developer Mode)" >&2
+    exit 1
+  fi
   printf '%s -> %s\n' "${targets[$i]}" "${sources[$i]}"
 done
 case ":$PATH:" in
