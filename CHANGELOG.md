@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.11.11] - 2026-11-29
+
+- `harness statusline` prints the in-flight unit, its stage and next action, the last gate result on its branch, and the session cost for Claude Code's `statusLine`. `harness gate` now records its result in the git common dir.
+- Confirm-delta: none
+
 ## [2026.11.10] - 2026-11-29
 
 - `harness night` now gives every requested unit a line when a run aborts (`not run`, or `needs attention (not classified)` for a unit whose session ran). An interrupted unit gets the remote and tag checks, and the summary counts skipped and not-run units. The interrupt test now pins the kill and the wait, and `night.command` blocks pushes to the three standard GitHub URL forms (scp, `ssh://git@`, `https://`).
