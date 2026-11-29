@@ -10,7 +10,7 @@ if command -v jq >/dev/null && jq -e . >/dev/null <<<"$input"; then
   value=$(jq -r '.workspace.current_dir // empty | strings' <<<"$input")
   [[ -n "$value" ]] && dir=$value
   value=$(jq -r '.cost.total_cost_usd // empty | numbers' <<<"$input")
-  [[ -n "$value" ]] && cost=$(printf '$%.2f' "$value")
+  [[ -n "$value" ]] && cost=$(LC_ALL=C printf '$%.2f' "$value")
 fi
 unit=$(
   # shellcheck source=/dev/null
