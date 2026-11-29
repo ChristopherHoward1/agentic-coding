@@ -43,6 +43,7 @@ for ((i=0; i<${#sources[@]}; i++)); do
     exit 1
   fi
   if [[ ! -L "${targets[$i]}" ]]; then
+    rm -rf -- "${targets[$i]}"
     echo "Error: could not create symlink: ${targets[$i]} (on Windows, enable Developer Mode)" >&2
     exit 1
   fi
