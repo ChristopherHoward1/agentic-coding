@@ -39,3 +39,7 @@ aborted: interrupted
 digest: /var/folders/y6/cqq_kqw13z58pgr6c9f3fzdm0000gn/T/tmp.HI4uOSswrT/home/night/repo/2026-11-29-080959/digest.md
 exit=1
 ```
+
+## Orchestrator observation (for /3-review)
+
+After dispatch, two orphaned `sleep 600` processes (PPID 1) were running, started 08:01:27 and 08:01:39 — during the codex dispatch (which ended 08:06), i.e. from its mutation runs. The codex sandbox denied `pgrep`/`ps` (and plausibly `pkill`), so the missed-bound cleanup path may not have been able to run there. Killed them; a fresh unsandboxed `TEST_FILTER='night (interrupt|snapshot)'` run on the passing code left no `sleep 600` behind. The missed-bound cleanup criterion ("no stub, `timeout` or `sleep` process is left behind") is therefore unverified by the implementer and needs the reviewer's mutation runs plus `pgrep -f 'sleep 600'`.
