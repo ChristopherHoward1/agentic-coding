@@ -30,3 +30,9 @@ The hermetic fixture covers most requested cases, but it does **not** include an
 | plan | plan-reviewer | claude-opus-5-5 | 42 | 134969 | 600354 | 39920 |
 missing exit=1
 ```
+
+## Followup 1 summary
+
+Updated the hermetic fixture in [test-scripts.sh](/Users/cboyfly/Documents/repos/agentic-coding-worktrees/cost-ledger/harness/tests/test-scripts.sh) with three Bash tool-use entries after the plan write. Each has a distinct message ID and non-zero usage; the expected orchestrator and model totals include them.
+
+`harness gate` passed. The reported acceptance criterion is met, and the new case exposed no need to change `cost.sh`. No requested work remains partially met or was left out of scope.
