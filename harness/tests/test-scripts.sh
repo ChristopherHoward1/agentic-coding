@@ -3453,7 +3453,7 @@ status_gate_case() (
     pass|linked|hook|work) [[ $rc == 0 && $(cat "$record") == "PASS $sha clean" ]] ;;
     fail) [[ $rc != 0 && $(cat "$record") == "FAIL $sha clean" ]] ;;
     dirty) [[ $rc == 0 && $(cat "$record") == "PASS $sha dirty" ]] ;;
-    detached|unborn) [[ ! -e "$record" && ! -e "$repo/.git/harness-gate-HEAD" && ! -e "$repo/.git/harness-gate-unborn" ]] ;;
+    detached|unborn) ! compgen -G "$repo/.git/harness-gate-*" >/dev/null ;;
     preflight) rc=0; out=$(GATE_REQUIRED_TOOLS=missingtool PATH="$bin" bash scripts/gate.sh 2>&1) || rc=$?; [[ $rc != 0 && $(cat "$record") == "FAIL $sha clean" ]] ;;
     unwritable) base=$out; base_rc=$rc; rm -f "$record"; mkdir "$record"; rc=0; out=$(PATH="$bin" bash scripts/gate.sh 2>&1) || rc=$?; [[ $rc == "$base_rc" && $out == "$base" ]] ;;
   esac
@@ -3486,6 +3486,7 @@ status_line_case() (
   json=$(printf '{"workspace":{"current_dir":"%s"},"cost":{"total_cost_usd":1.234}}' "$repo")
   expected='u · review · next: /3-review · gate pass · $1.23'
   case "$scenario" in
+    locale) export LC_ALL=de_DE.UTF-8 ;;
     fail) printf 'FAIL %s clean\n' "$sha" >"$record"; expected='u · review · next: /3-review · gate fail · $1.23' ;;
     work-pass|work-fail) [[ $scenario == work-pass ]] || { printf 'FAIL %s clean\n' "$sha" >"$record"; expected='u · review · next: /3-review · gate fail · $1.23'; }; echo x >"$wt/work/u/note"; git -C "$wt" add work && git -C "$wt" commit -qm note ;;
     outside) echo x >"$wt/code"; git -C "$wt" add code && git -C "$wt" commit -qm code; expected='u · review · next: /3-review · gate stale · $1.23' ;;
@@ -3511,8 +3512,14 @@ status_line_case() (
   else out=$(printf '%s' "$json" | bash "$ROOT/harness/scripts/statusline.sh") || exit 1; fi
   [[ "$out" == "$expected" ]]
 )
-for scenario in one fail work-pass work-fail outside missing-sha dirty none suppress retain linked retro tracked multiple empty registry duplicate plain outside-dir invalid input-empty state-fail no-jq; do
-  check "status line $scenario" status_line_case "$scenario"
+for scenario in one locale fail work-pass work-fail outside missing-sha dirty none suppress retain linked retro tracked multiple empty registry duplicate plain outside-dir invalid input-empty state-fail no-jq; do
+  if ! command -v jq >/dev/null && [[ $scenario != no-jq && $scenario != invalid && $scenario != input-empty ]]; then
+    echo "skip: status line $scenario (jq unavailable)"
+  elif [[ $scenario == locale ]] && ! locale -a | grep -Ei '^de_DE\.utf-?8$' >/dev/null; then
+    echo "skip: status line locale (de_DE.UTF-8 unavailable)"
+  else
+    check "status line $scenario" status_line_case "$scenario"
+  fi
 done
 
 # --- gate.sh runs and exits cleanly on this repo
