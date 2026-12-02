@@ -1,6 +1,6 @@
 # Profile hot: registered projects always load their active profile
 
-**Slug:** profile-hot · **Date:** 2026-12-02 · **Status:** approved
+**Slug:** profile-hot · **Date:** 2026-12-02 · **Status:** implemented
 
 ## Goal
 
@@ -119,3 +119,6 @@ Code review round 1: code-reviewer (opus) APPROVE, with LOW findings only. Codex
 - HIGH (linked-worktree sessions load no profile): disputed as pre-existing. Registry worktrees never loaded any harness context, and this unit doesn't change that; the code reviewer didn't raise it. Escalated to the Owner, who scoped it to a separate unit; see `deferrals.md`.
 - MEDIUM (clearing `profile:` leaves a stale import): accepted and sent to the implementer with the code reviewer's LOW findings 1 and 2 (test pins).
 
+Code review round 2: the code-reviewer (opus) returned APPROVE. Two LOW findings were noted: ARCHI freshness, healed by step 7, and a quoted value containing `#` is truncated, which fails loudly because the regex rejects the result. Codex returned APPROVE; it treats the linked-worktree gap as covered by the deferral.
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE
