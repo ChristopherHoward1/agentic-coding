@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.12.0] - 2026-12-02
+
+- A registered project's generated `CLAUDE.md` now imports its active profile, so lane rules survive `/clear` (every registered project's hot tier grows by its profile). `harness register` with no arguments re-registers an existing entry; run it once in each registered project to pick up the import. `/1-plan`, `/2-implement` and `/4-release` stop outside a profile's Loop lane.
+- Confirm-delta: none
+
 ## [2026.11.13] - 2026-11-29
 
 - `harness cost <slug>` prints a unit's per-stage Claude and codex token ledger from existing transcripts, and `/5-retro` records it in `retro.md`.
