@@ -40,7 +40,7 @@ Primary-checkout paths `config.yaml`, `ARCHI.md`, `PLAN.md`, `work/` and `knowle
 
 ## Config
 
-`config.yaml` declares the profile, models per role, implementer runtime, and gate settings. Read it at session start. It is the only place vendor/model names live. In registry mode, if the generated `CLAUDE.md` does not import the profile named by `config.yaml`'s `profile:` (including when it imports none), run `harness register`, then read that profile now.
+`config.yaml` declares the profile, models per role, implementer runtime, and gate settings. Read it at session start. It is the only place vendor/model names live. In registry mode, if the generated `CLAUDE.md`'s profile import doesn't match `config.yaml`'s `profile:` (one missing, extra, or different), run `harness register`, then read the profile now.
 
 ## Judgment defaults
 

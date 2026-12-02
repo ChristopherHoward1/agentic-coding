@@ -2579,13 +2579,17 @@ registry_register() {
   registry_run register --subdir app
   [[ $(sed -n '2p' "$S/CLAUDE.md") == "@$ROOT/harness/profiles/work-slim.md" ]] || return 1
   cp "$S/CLAUDE.md" "$REG/before.md"
-  for value in '../x' nope; do
+  for value in '../x' '../CONSTITUTION' nope; do
     printf 'profile: %s\n' "$value" >"$S/config.yaml"
     registry_run register 2>"$REG/error" && exit 1
     grep -q 'unknown profile' "$REG/error"
     cmp -s "$REG/before.md" "$S/CLAUDE.md" || return 1
   done
   [[ $(registry_run project root) == "$REG/repo/app" ]] || return 1
+  registry_fixture custom-name
+  S=$(registry_run register --name custom --subdir app)
+  [[ "$S" == "$HARNESS_HOME/projects/custom" ]] || return 1
+  [[ $(registry_run register) == "$S" && $(registry_run project) == "$S" ]] || return 1
 }
 # shellcheck disable=SC2317,SC2329,SC2016 # SC2317 on shellcheck <0.10, SC2329 on >=0.10; Exported case runs in a child bash; scripts expand there.
 registry_subdir() {
