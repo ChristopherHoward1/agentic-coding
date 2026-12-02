@@ -1,0 +1,3 @@
+# Deferrals: profile-hot
+
+- **Linked-worktree sessions load no harness context** (codex review round 1, HIGH). In registry mode, `register.sh` writes the excluded `CLAUDE.local.md` import only in the primary checkout, and `harness worktree add` doesn't create one in linked worktrees. A Claude session started inside `../<repo>-worktrees/<slug>` therefore loads no constitution, ARCHI, PLAN or profile. This was true before this unit; profile-hot neither causes nor worsens it. **Deferred by the Owner (2026-12-02)** to its own planned unit after profile-hot ships: have `harness worktree add` write the excluded import into registry-mode worktrees.

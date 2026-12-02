@@ -114,3 +114,8 @@ Round 3 (fresh plan-reviewer, opus): REVISE. All four findings were applied:
 
 Round 4 (fresh plan-reviewer, opus): APPROVE. Non-blocking findings 1–4 were applied: the Config rule also reads the profile in the current session, there are criteria for an empty or single-quoted `profile:`, a stronger `--subdir other` assertion, and a note on the CONSTITUTION line budget. Finding 5 (`/compact` count) was declined as within budget.
 Plan verdict: APPROVE
+
+Code review round 1: code-reviewer (opus) APPROVE, with LOW findings only. Codex REQUEST CHANGES:
+- HIGH (linked-worktree sessions load no profile): disputed as pre-existing. Registry worktrees never loaded any harness context, and this unit doesn't change that; the code reviewer didn't raise it. Escalated to the Owner, who scoped it to a separate unit; see `deferrals.md`.
+- MEDIUM (clearing `profile:` leaves a stale import): accepted and sent to the implementer with the code reviewer's LOW findings 1 and 2 (test pins).
+
