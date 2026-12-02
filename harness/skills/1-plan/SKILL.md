@@ -9,6 +9,8 @@ Input: the Owner's request (argument or conversation context).
 
 ## Steps
 
+Lane check: read `profile:` from `$(harness project)/config.yaml`; if `$(harness root)/profiles/<profile>.md` has a `## Lanes` section, continue only for a Loop-lane unit, otherwise stop and name the lane that applies.
+
 1. **Orient.** Read `PLAN.md` and `ARCHI.md`. If the request conflicts with the current objective, raise it before planning.
 2. **Pick a slug** (`kebab-case`, short) and draft `$(harness project)/work/<slug>/plan.md` from `prompts/plan.tpl`. Verify every codebase claim against the actual code — footprints especially.
 3. **Spawn the reviewer.** Launch the `plan-reviewer` agent (fresh thread, never this one) with: the draft plan path and instruction to review per its own definition.

@@ -14,6 +14,8 @@ Read `implementer.fan` from `config.yaml`.
 
 ## Steps
 
+Lane check: read `profile:` from `$(harness project)/config.yaml`; if `$(harness root)/profiles/<profile>.md` has a `## Lanes` section, continue only for a Loop-lane unit, otherwise stop and name the lane that applies.
+
 1. **Create the worktree:** `WT=$(harness worktree add <slug>)`.
 2. **Render the handoff** from `prompts/handoff.tpl` into `$(harness project)/work/<slug>/handoff.md`. Fill `{{PLAN_PATH}}` with the absolute `$(harness project)/work/<slug>/plan.md` path. It must be self-contained — the implementer starts cold.
 3. **Dispatch:** `harness agent-exec "$WT" "$(harness project)/work/<slug>/handoff.md"`. agent-exec commits changes left by a successful dispatch. If it exits non-zero (including a rejected commit hook), stop and escalate to the Owner with its output; do not gate a branch missing the implementer's work. Capture the implementer's final summary into `$(harness project)/work/<slug>/notes.md`, then from the repo root run `harness worktree sync-artifacts <slug>`.
