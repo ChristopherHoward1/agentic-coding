@@ -2552,7 +2552,39 @@ registry_register() {
   [[ $(grep -cx '/app/CLAUDE.local.md' "$REG/repo/.git/info/exclude") == 1 ]] || return 1
   registry_run register --name other --subdir app && exit 1
   [[ ! -e "$HARNESS_HOME/projects/other" ]] || return 1
-  registry_run register --name repo-app && exit 1
+  registry_run register --name repo-app
+  grep -qxF 'subdir=app' "$S/project"
+  mkdir "$REG/repo/other"
+  registry_run register --subdir other && exit 1
+  grep -qxF 'subdir=app' "$S/project"
+  [[ ! -e "$REG/repo/other/CLAUDE.local.md" ]] || return 1
+  printf 'profile: work-slim   # comment\n' >"$S/config.yaml"
+  registry_run register --subdir app
+  [[ $(grep -c '^@' "$S/CLAUDE.md") == 4 && $(sed -n '2p' "$S/CLAUDE.md") == "@$ROOT/harness/profiles/work-slim.md" ]] || return 1
+  printf 'profile: software\n' >"$S/config.yaml"
+  registry_run register --subdir app
+  [[ $(grep -c '^@' "$S/CLAUDE.md") == 4 && $(sed -n '2p' "$S/CLAUDE.md") == "@$ROOT/harness/profiles/software.md" ]] || return 1
+  printf 'worktrees:\n' >"$S/config.yaml"
+  registry_run register --subdir app
+  [[ $(grep -c '^@' "$S/CLAUDE.md") == 3 ]] || return 1
+  printf 'profile: "work-slim"\n' >"$S/config.yaml"
+  registry_run register
+  [[ $(sed -n '2p' "$S/CLAUDE.md") == "@$ROOT/harness/profiles/work-slim.md" ]] || return 1
+  for value in 'profile:' 'profile:   # x'; do
+    printf '%s\n' "$value" >"$S/config.yaml"
+    registry_run register --subdir app
+    [[ $(grep -c '^@' "$S/CLAUDE.md") == 3 ]] || return 1
+  done
+  printf "profile: 'work-slim'\n" >"$S/config.yaml"
+  registry_run register --subdir app
+  [[ $(sed -n '2p' "$S/CLAUDE.md") == "@$ROOT/harness/profiles/work-slim.md" ]] || return 1
+  cp "$S/CLAUDE.md" "$REG/before.md"
+  for value in '../x' nope; do
+    printf 'profile: %s\n' "$value" >"$S/config.yaml"
+    registry_run register 2>"$REG/error" && exit 1
+    grep -q 'unknown profile' "$REG/error"
+    cmp -s "$REG/before.md" "$S/CLAUDE.md" || return 1
+  done
   [[ $(registry_run project root) == "$REG/repo/app" ]] || return 1
 }
 # shellcheck disable=SC2317,SC2329,SC2016 # SC2317 on shellcheck <0.10, SC2329 on >=0.10; Exported case runs in a child bash; scripts expand there.

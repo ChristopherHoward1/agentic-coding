@@ -93,7 +93,7 @@ Set `integration_branch` in `config.yaml` (for example, `dev`) to base unit work
 3. **Implementation happens in worktrees** — never in the main checkout; `harness worktree` manages them.
 4. **Artifacts flow, not transcripts** — reviewers see the diff and plan, never the implementation conversation.
 5. **Release is a script** — `harness release` owns every precondition as an exit code; it never pushes and never touches `main`. Tagging happens only after the PR merges, and only if the merged commit *is* the release commit.
-6. **Context is tiered** — hot (`CLAUDE.md` + `ARCHI.md` + `PLAN.md`, ~300 lines total), warm (active skill + profile), cold (`knowledge/`, loaded on citation, starts empty).
+6. **Context is tiered** — hot (`CLAUDE.md` + `ARCHI.md` + `PLAN.md` + active profile in registry mode, ~300 lines total), warm (active skill + profile in repo mode), cold (`knowledge/`, loaded on citation, starts empty).
 7. **Vendor names live in `config.yaml` only** — swap the implementer or any reviewer model by editing one line.
 
 ---
@@ -137,7 +137,7 @@ harness/tests/       smoke suite for the shell layer
 
 **Per-project state** — at the project root in repo mode, or in the registry state dir:
 
-- `CLAUDE.md` / `CLAUDE.local.md`: imports from `register`, or from `/init` in repo mode.
+- `CLAUDE.md` / `CLAUDE.local.md`: imports from `register`, including the active profile, or from `/init` in repo mode.
 - `ARCHI.md`, `PLAN.md`, `config.yaml`: missing files copied by `/init` from `harness/skeleton/`; repo mode also gets `VERSION` / `CHANGELOG.md`.
 - `work/` and `knowledge/`: from `register`, or created by the loop.
 - `scripts/gate.d/`: optional project gate extensions, added by hand.

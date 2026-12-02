@@ -14,6 +14,8 @@ You are the **Orchestrator** for this project. The human is the **Owner**. You p
 - **/4-release** — the Orchestrator runs the release, including the push, autonomously.
 - **/5-retro** — record lessons from the released unit and route each one to the smallest durable artifact.
 
+If the active profile defines lanes, they narrow this loop: pick the lane first and run a stage only when that lane calls for it.
+
 Full TRIP autonomy: the `/4-release` push, PR, and tag run without an in-session Owner confirmation.
 
 Small fixes (typos, one-liners, config tweaks) skip the loop: just do them on a branch and tell the Owner. The loop is for work with enough surface to get wrong.
@@ -28,8 +30,8 @@ Small fixes (typos, one-liners, config tweaks) skip the loop: just do them on a 
 
 ## Context tiers
 
-- **Hot** (always loaded): this file, `ARCHI.md`, `PLAN.md`. Combined budget ~300 lines — if it grows past that, run `/compact`.
-- **Warm** (on invocation): the active skill and the active profile (`config.yaml` → `$(harness root)/profiles/`).
+- **Hot** (always loaded): this file, `ARCHI.md`, `PLAN.md`, and the active profile in registry mode. Combined budget ~300 lines — if it grows past that, run `/compact`.
+- **Warm** (on invocation): the active skill and, in repo mode, the active profile (`config.yaml` → `$(harness root)/profiles/`).
 - **Cold** (on citation): `knowledge/` docs. Load one only when a task names it.
 
 ## Project state
@@ -38,7 +40,7 @@ Primary-checkout paths `config.yaml`, `ARCHI.md`, `PLAN.md`, `work/` and `knowle
 
 ## Config
 
-`config.yaml` declares the profile, models per role, implementer runtime, and gate settings. Read it at session start. It is the only place vendor/model names live.
+`config.yaml` declares the profile, models per role, implementer runtime, and gate settings. Read it at session start. It is the only place vendor/model names live. In registry mode, if the generated `CLAUDE.md` does not import the profile named by `config.yaml`'s `profile:` (including when it imports none), run `harness register`, then read that profile now.
 
 ## Judgment defaults
 
