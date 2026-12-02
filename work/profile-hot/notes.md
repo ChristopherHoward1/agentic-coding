@@ -16,3 +16,8 @@ after=4 line2=profiles/work-slim.md
 bad_exit=1 err=register: unknown profile 'nope'
 unchanged
 ```
+
+## Followup 1 (review round 1)
+
+Fixed all three review findings within the plan’s footprint. The refresh rule now covers cleared profiles, and the registration tests cover traversal to an existing file and argument-free re-registration with a custom name.
+
