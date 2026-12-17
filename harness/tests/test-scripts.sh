@@ -2732,7 +2732,7 @@ registry_release_flow() {
   git -C "$WT" add app/change
   git -C "$WT" -c user.name=t -c user.email=t@t commit -qm change
   sha=$(git -C "$WT" rev-parse HEAD)
-  printf '## Goal\n\nGoal text.\n\n```md\n## Fenced goal\n```\n\nGoal tail.\n\n## Acceptance criteria\n\n- works\n\n~~~~\n## Fenced criterion\n~~~\n## Still fenced\n~~~~\n\n- criteria tail\n\n## Release\n\nRelease note: demo.\nPR title: Improve demo\n\nPlan verdict: APPROVE\nCode-review verdict: APPROVE\nReviewed-SHA: %s\n' "$sha" >"$S/work/demo/plan.md"
+  printf '## Goal\n\nGoal text.\nPR title: Decoy\n\n```md\n## Fenced goal\n```\n\nGoal tail.\n\n## Acceptance criteria\n\n- works\n\n~~~~\n## Fenced criterion\n~~~\n## Still fenced\n~~~~\n\n- criteria tail\n\n## Release\n\nRelease note: demo.\nPR title: Improve demo\n\nPlan verdict: APPROVE\nCode-review verdict: APPROVE\nReviewed-SHA: %s\n' "$sha" >"$S/work/demo/plan.md"
   touch "$S/ARCHI.md" "$S/work/demo/handoff.md"
   before=$(git -C "$REG/origin.git" for-each-ref)
   repo_head=$(git -C "$REG/repo" rev-parse HEAD)
@@ -2754,6 +2754,9 @@ registry_release_flow() {
   [[ $(git -C "$WT" rev-parse HEAD) == "$wt_head" ]] || return 1
   [[ ! -e "$REG/repo/VERSION" && ! -e "$REG/repo/CHANGELOG.md" && ! -e "$REG/repo/work/.last-released" ]] || return 1
   [[ "$before" == "$(git -C "$REG/origin.git" for-each-ref)" ]] || return 1
+  registry_state | grep -qx 'stage: pr' || return 1
+  registry_state | grep -qx 'next_action: write the PR draft (/3-review step 8)' || return 1
+  sed -i.bak 's/^_Fill in before opening the PR\._$/Nothing else./' "$S/work/demo/pr.md"
   registry_state | grep -qx 'stage: retro' || return 1
   registry_state | grep -qx 'next_action: /5-retro' || return 1
   touch "$S/work/demo/retro.md"
@@ -2822,6 +2825,8 @@ Stacked on: parent
 ' "$S/work/demo/plan.md" ;;
     no-title) sed -i.bak '/^PR title:/d' "$S/work/demo/plan.md" ;;
     empty-title) sed -i.bak 's/^PR title:.*/PR title: /' "$S/work/demo/plan.md" ;;
+    template-title) sed -i.bak 's/^PR title:.*/PR title: {{title}}/' "$S/work/demo/plan.md" ;;
+    bold-title) sed -i.bak 's/^PR title: Improve demo/**PR title:** Improve demo/' "$S/work/demo/plan.md" ;;
     no-note) sed -i.bak '/^Release note:/d' "$S/work/demo/plan.md" ;;
     missing-dev) printf 'integration_branch: dev\n' >>"$S/config.yaml" ;;
     confirm) : ;;
@@ -2831,6 +2836,11 @@ Stacked on: parent
     gate-commit) printf 'git -c user.name=t -c user.email=t@t commit --allow-empty -qm gate\n' >>"$S/scripts/gate.d/marker.sh" ;;
     gate-untracked) echo 'touch gate-untracked' >>"$S/scripts/gate.d/marker.sh" ;;
   esac
+  if [[ $scenario == bold-title ]]; then
+    registry_run release demo >"$REG/out" 2>&1 || return 1
+    [[ $(head -n 1 "$S/work/demo/pr.md") == "Title: Improve demo" ]] || return 1
+    return
+  fi
   if [[ $scenario == dev-pass ]]; then
     registry_run release demo >"$REG/out" 2>&1
     grep -F 'release: nothing pushed' "$REG/out" | grep -Fq 'PR to dev' || return 1
@@ -2858,7 +2868,7 @@ for spec in \
   'misplaced-sha|exactly one Reviewed-SHA line after the code-review verdict' \
   'moved|moved after review; re-run /3-review' 'dirty|has unstaged changes' \
   'base|is not based on origin/dev' 'stacked|stacked on' \
-  'no-title|missing a PR title: line' 'empty-title|missing a PR title: line' \
+  'no-title|missing a PR title: line' 'empty-title|missing a PR title: line' 'template-title|missing a PR title: line' 'bold-title|unused' \
   'no-note|missing a Release note: line' 'missing-dev|integration_branch dev has no origin/dev ref' \
   'confirm|--confirm-delta is repo-mode only' 'gate-fail|harness gate failed' \
   'stale-archi|ARCHI.md is stale' 'missing-archi|ARCHI.md is stale' \

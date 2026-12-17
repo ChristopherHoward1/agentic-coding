@@ -88,7 +88,7 @@ elif [[ "$PROJECT_MODE" == registry ]]; then
   pr_reviewed=$(grep '^Reviewed-SHA:' "$unit_dir/pr.md" 2>/dev/null | tail -n 1)
   base=$(integration_branch)
   base=${base:-main}
-  if [[ -z "$reviewed" || "$reviewed" != "$pr_reviewed" ]]; then
+  if [[ -z "$reviewed" || "$reviewed" != "$pr_reviewed" ]] || grep -Fxq '_Fill in before opening the PR._' "$unit_dir/pr.md" 2>/dev/null; then
     stage='pr'
     next_action='write the PR draft (/3-review step 8)'
   elif [[ ! -s "$unit_dir/retro.md" ]]; then
