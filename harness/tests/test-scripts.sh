@@ -2678,34 +2678,34 @@ registry_flow() {
   echo handoff >"$REG/handoff"
   registry_run agent-exec "$WT" "$REG/handoff"
   [[ $(cat "$REG/pwd") == "$WT/app" ]] || return 1
-  registry_run state demo | grep -x 'stage: plan'
+  registry_run state demo | grep -x 'stage: plan' || return 1
   echo 'Plan verdict: APPROVE' >>"$S/work/demo/plan.md"
-  registry_run state demo | grep -x 'stage: implement'
+  registry_run state demo | grep -x 'stage: implement' || return 1
   # No branch is needed for registry state transitions.
   mkdir -p "$S/work/new"
   echo 'Plan verdict: APPROVE' >"$S/work/new/plan.md"
-  registry_run state new | grep -x 'stage: implement'
+  registry_run state new | grep -x 'stage: implement' || return 1
   echo handoff >"$S/work/new/handoff.md"
-  registry_run state new | grep -x 'stage: review'
-  registry_run state new | grep -x 'next_action: run harness gate'
+  registry_run state new | grep -x 'stage: review' || return 1
+  registry_run state new | grep -x 'next_action: run harness gate' || return 1
   echo 1 >"$S/work/new/review-round"
-  registry_run state new | grep -x 'next_action: /3-review'
+  registry_run state new | grep -x 'next_action: /3-review' || return 1
   echo 'Code-review verdict: APPROVE' >>"$S/work/new/plan.md"
   mkdir -p "$REG/repo/work/new"
   echo new >"$REG/repo/work/.last-released"
   echo learned >"$REG/repo/work/new/retro.md"
-  registry_run state new | grep -x 'review: approve'
-  registry_run state new | grep -x 'stage: release'
-  registry_run state new | grep -x 'next_action: /4-release'
+  registry_run state new | grep -x 'review: approve' || return 1
+  registry_run state new | grep -x 'stage: pr' || return 1
+  registry_run state new | grep -x 'next_action: write the PR draft (/3-review step 8)' || return 1
   registry_run codex-review demo 2>"$REG/error" && exit 1
   [[ $? == 2 ]] || return 1
-  grep -q "registry mode has no codex reviewer; /3-review uses the code-reviewer only" "$REG/error"
+  grep -q "registry mode has no codex reviewer; /3-review uses the code-reviewer only" "$REG/error" || return 1
   registry_run release demo 2>"$REG/error" && exit 1
   [[ $? == 1 ]] || return 1
-  grep -q "Code-review verdict: APPROVE" "$REG/error"
+  grep -q "Code-review verdict: APPROVE" "$REG/error" || return 1
   registry_run fan-exec dispatch demo "$REG/handoff" 1 2>"$REG/error" && exit 1
   [[ $? == 1 ]] || return 1
-  grep -q 'repo-mode only' "$REG/error"
+  grep -q 'repo-mode only' "$REG/error" || return 1
   registry_run archi-fresh 2>"$REG/error" && exit 1
   [[ $? == 2 ]] || return 1
   touch -t 200001010000 "$S/ARCHI.md"
@@ -2717,6 +2717,12 @@ registry_flow() {
 # shellcheck disable=SC2317,SC2329,SC2016 # Exported case runs in a child bash.
 registry_release_flow() {
   local S WT sha before repo_head wt_head
+  registry_state() {
+    local out
+    out=$(registry_run state demo) || return 1
+    [[ $out != *'/4-release'* ]] || return 1
+    printf '%s\n' "$out"
+  }
   registry_fixture release-flow
   S=$(registry_run register --subdir app)
   mkdir -p "$S/work/demo"
@@ -2726,13 +2732,16 @@ registry_release_flow() {
   git -C "$WT" add app/change
   git -C "$WT" -c user.name=t -c user.email=t@t commit -qm change
   sha=$(git -C "$WT" rev-parse HEAD)
-  printf '## Goal\n\nGoal text.\n\n```md\n## Fenced goal\n```\n\nGoal tail.\n\n## Acceptance criteria\n\n- works\n\n~~~~\n## Fenced criterion\n~~~\n## Still fenced\n~~~~\n\n- criteria tail\n\n## Release\n\nRelease note: demo.\n\nPlan verdict: APPROVE\nCode-review verdict: APPROVE\nReviewed-SHA: %s\n' "$sha" >"$S/work/demo/plan.md"
+  printf '## Goal\n\nGoal text.\n\n```md\n## Fenced goal\n```\n\nGoal tail.\n\n## Acceptance criteria\n\n- works\n\n~~~~\n## Fenced criterion\n~~~\n## Still fenced\n~~~~\n\n- criteria tail\n\n## Release\n\nRelease note: demo.\nPR title: Improve demo\n\nPlan verdict: APPROVE\nCode-review verdict: APPROVE\nReviewed-SHA: %s\n' "$sha" >"$S/work/demo/plan.md"
   touch "$S/ARCHI.md" "$S/work/demo/handoff.md"
   before=$(git -C "$REG/origin.git" for-each-ref)
   repo_head=$(git -C "$REG/repo" rev-parse HEAD)
   wt_head=$(git -C "$WT" rev-parse HEAD)
-  registry_run state demo | grep -qx 'next_action: /4-release' || return 1
+  registry_state | grep -qx 'next_action: write the PR draft (/3-review step 8)' || return 1
+  registry_state | grep -qx 'stage: pr' || return 1
   registry_run release demo
+  [[ $(head -n 1 "$S/work/demo/pr.md") == 'Title: Improve demo' ]] || return 1
+  [[ -z $(sed -n '2p' "$S/work/demo/pr.md") ]] || return 1
   [[ $(tail -n 1 "$S/work/demo/pr.md") == "Reviewed-SHA: $sha" ]] || return 1
   [[ $(grep -c "^Reviewed-SHA:" "$S/work/demo/pr.md") == 1 ]] || return 1
   grep -A1 "^## What$" "$S/work/demo/pr.md" | grep -qx "demo." || return 1
@@ -2745,17 +2754,23 @@ registry_release_flow() {
   [[ $(git -C "$WT" rev-parse HEAD) == "$wt_head" ]] || return 1
   [[ ! -e "$REG/repo/VERSION" && ! -e "$REG/repo/CHANGELOG.md" && ! -e "$REG/repo/work/.last-released" ]] || return 1
   [[ "$before" == "$(git -C "$REG/origin.git" for-each-ref)" ]] || return 1
-  registry_run state demo | grep -qx 'next_action: merge the PR (work/demo/pr.md)' || return 1
+  registry_state | grep -qx 'stage: retro' || return 1
+  registry_state | grep -qx 'next_action: /5-retro' || return 1
+  touch "$S/work/demo/retro.md"
+  registry_state | grep -qx 'next_action: /5-retro' || return 1
+  echo learned >"$S/work/demo/retro.md"
+  registry_state | grep -qx 'stage: pr' || return 1
+  registry_state | grep -qx 'next_action: merge the PR (work/demo/pr.md)' || return 1
   printf "Reviewed-SHA: different\n" >>"$S/work/demo/pr.md"
-  registry_run state demo | grep -qx 'next_action: /4-release' || return 1
+  registry_state | grep -qx 'next_action: write the PR draft (/3-review step 8)' || return 1
   sed -i.bak '$d' "$S/work/demo/pr.md"
   git clone -q "$REG/origin.git" "$REG/other"
   git -C "$REG/other" fetch -q "$WT" HEAD
   git -C "$REG/other" push -q origin "$sha":main
-  registry_run state demo | grep -qx 'next_action: merge the PR (work/demo/pr.md)' || return 1
+  registry_state | grep -qx 'next_action: merge the PR (work/demo/pr.md)' || return 1
   git -C "$REG/repo" fetch -q origin
-  registry_run state demo | grep -qx 'stage: done' || return 1
-  registry_run state demo | grep -qx 'next_action: none' || return 1
+  registry_state | grep -qx 'stage: done' || return 1
+  registry_state | grep -qx 'next_action: none' || return 1
   echo more >>"$WT/app/change"
   git -C "$WT" -c user.name=t -c user.email=t@t commit -qam more
   if registry_run release demo 2>"$REG/error"; then return 1; fi
@@ -2774,7 +2789,7 @@ registry_release_case() {
   git -C "$WT" add app/change
   git -C "$WT" -c user.name=t -c user.email=t@t commit -qm change
   sha=$(git -C "$WT" rev-parse HEAD)
-  printf '## Goal\n\nGoal text.\n\n## Acceptance criteria\n\n- works\n\n## Release\n\nRelease note: demo.\n\nPlan verdict: APPROVE\nCode-review verdict: APPROVE\nReviewed-SHA: %s\n' "$sha" >"$S/work/demo/plan.md"
+  printf '## Goal\n\nGoal text.\n\n## Acceptance criteria\n\n- works\n\n## Release\n\nRelease note: demo.\nPR title: Improve demo\n\nPlan verdict: APPROVE\nCode-review verdict: APPROVE\nReviewed-SHA: %s\n' "$sha" >"$S/work/demo/plan.md"
   touch "$S/ARCHI.md" "$S/work/demo/handoff.md"
   printf 'touch "%s/marker"\n' "$REG" >"$S/scripts/gate.d/marker.sh"
   case "$scenario" in
@@ -2805,6 +2820,8 @@ intervening text
     stacked) sed -i.bak '1i\
 Stacked on: parent
 ' "$S/work/demo/plan.md" ;;
+    no-title) sed -i.bak '/^PR title:/d' "$S/work/demo/plan.md" ;;
+    empty-title) sed -i.bak 's/^PR title:.*/PR title: /' "$S/work/demo/plan.md" ;;
     no-note) sed -i.bak '/^Release note:/d' "$S/work/demo/plan.md" ;;
     missing-dev) printf 'integration_branch: dev\n' >>"$S/config.yaml" ;;
     confirm) : ;;
@@ -2841,6 +2858,7 @@ for spec in \
   'misplaced-sha|exactly one Reviewed-SHA line after the code-review verdict' \
   'moved|moved after review; re-run /3-review' 'dirty|has unstaged changes' \
   'base|is not based on origin/dev' 'stacked|stacked on' \
+  'no-title|missing a PR title: line' 'empty-title|missing a PR title: line' \
   'no-note|missing a Release note: line' 'missing-dev|integration_branch dev has no origin/dev ref' \
   'confirm|--confirm-delta is repo-mode only' 'gate-fail|harness gate failed' \
   'stale-archi|ARCHI.md is stale' 'missing-archi|ARCHI.md is stale' \

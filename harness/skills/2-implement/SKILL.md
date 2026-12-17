@@ -14,7 +14,7 @@ Read `implementer.fan` from `config.yaml`.
 
 ## Steps
 
-Lane check: read `profile:` from `$(harness project)/config.yaml`; if `$(harness root)/profiles/<profile>.md` has a `## Lanes` section, continue only for a Loop-lane unit, otherwise stop and name the lane that applies.
+Lane check: read `profile:` from `$(harness project)/config.yaml`; if `$(harness root)/profiles/<profile>.md` has a `## Lanes` section, continue only when the chosen lane runs this skill, otherwise stop and name the lane that applies.
 
 1. **Create the worktree:** `WT=$(harness worktree add <slug>)`.
 2. **Render the handoff** from `prompts/handoff.tpl` into `$(harness project)/work/<slug>/handoff.md`. Fill `{{PLAN_PATH}}` with the absolute `$(harness project)/work/<slug>/plan.md` path. It must be self-contained — the implementer starts cold.
@@ -25,7 +25,7 @@ Lane check: read `profile:` from `$(harness project)/config.yaml`; if `$(harness
 
 ## Rules
 
-- `wt/<slug>` reaches `main` only through its `/4-release` PR; the primary checkout stays on a clean `main`.
+- In repo mode, `wt/<slug>` reaches `main` only through its `/4-release` PR; the primary checkout stays on a clean `main`.
 - A handoff citing a `PLAN.md` decision also names the `knowledge/` doc that explains how to satisfy it.
 
 - You orchestrate; the implementer implements. If you catch yourself editing code in the worktree, you've collapsed the roles — stop.

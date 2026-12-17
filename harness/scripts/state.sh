@@ -89,10 +89,13 @@ elif [[ "$PROJECT_MODE" == registry ]]; then
   base=$(integration_branch)
   base=${base:-main}
   if [[ -z "$reviewed" || "$reviewed" != "$pr_reviewed" ]]; then
-    stage=release
-    next_action='/4-release'
+    stage='pr'
+    next_action='write the PR draft (/3-review step 8)'
+  elif [[ ! -s "$unit_dir/retro.md" ]]; then
+    stage=retro
+    next_action='/5-retro'
   elif ! git merge-base --is-ancestor "${reviewed#Reviewed-SHA: }" "refs/remotes/origin/$base" 2>/dev/null; then
-    stage=release
+    stage='pr'
     next_action="merge the PR (work/$slug/pr.md)"
   else
     stage='done'

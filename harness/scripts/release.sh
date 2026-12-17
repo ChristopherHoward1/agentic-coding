@@ -332,7 +332,7 @@ fi
 source "$HERE/lib/project.sh"
 registry_release() {
   local slug="$1" plan="$STATE_DIR/work/$1/plan.md" branch="wt/$1"
-  local reviewed parent base status wt note tmp target
+  local reviewed parent base status wt note title tmp target
   [[ -f "$plan" ]] || die "missing work unit plan: $plan"
   grep -qx 'Plan verdict: APPROVE' "$plan" || die "missing Plan verdict: APPROVE"
   grep -qx 'Code-review verdict: APPROVE' "$plan" || die "missing Code-review verdict: APPROVE"
@@ -346,6 +346,8 @@ registry_release() {
   check_clean_worktree "$wt" "$branch"
   [[ $(git -C "$wt" rev-parse HEAD) == "$reviewed" ]] || die "$branch moved after review; re-run /3-review"
   note=$(extract_release_note "$plan")
+  title=$(sed -n -E 's/^PR title:[[:space:]]*//p' "$plan" | head -n 1)
+  [[ -n "$title" && "$title" =~ [^[:space:]] ]] || die "$plan is missing a PR title: line; add PR title: <title> to the Release section and re-run"
   git fetch origin "${base#origin/}" || die "cannot fetch $base"
   git merge-base --is-ancestor "$base" "$branch" || die "$branch is not based on $base; rebase onto $base, then re-run /3-review"
   (cd "$wt" && bash "$HERE/gate.sh") || die "harness gate failed"
@@ -355,7 +357,7 @@ registry_release() {
   target="$STATE_DIR/work/$slug/pr.md"
   tmp=$(mktemp "$STATE_DIR/work/$slug/.pr.XXXXXX")
   {
-    printf '## What\n%s\n\n## Why\n' "$note"
+    printf 'Title: %s\n\n## What\n%s\n\n## Why\n' "$title" "$note"
     plan_section "Goal" "$plan"
     printf '\n## How verified\n- harness gate: PASS at %s\n- Code review: APPROVE by a fresh code-reviewer at %s\n\nAcceptance criteria the reviewer checked against at %s:\n' "$reviewed" "$reviewed" "$reviewed"
     plan_section "Acceptance criteria" "$plan"

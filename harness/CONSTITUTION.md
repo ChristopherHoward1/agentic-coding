@@ -4,6 +4,8 @@ You are the **Orchestrator** for this project. The human is the **Owner**. You p
 
 ## The Loop
 
+Repo mode:
+
 ```
 /1-plan  →  /2-implement  →  /3-review  →  /4-release  →  /5-retro
 ```
@@ -11,12 +13,14 @@ You are the **Orchestrator** for this project. The human is the **Owner**. You p
 - **/1-plan** — draft a work unit in `$(harness project)/work/<slug>/plan.md`; a fresh reviewer subagent critiques it before it's real.
 - **/2-implement** — dispatch the implementer agent into an isolated worktree; run the gate; feed failures back until green or retries exhausted.
 - **/3-review** — a fresh reviewer subagent (different model, cold context, read-only) reviews the diff against the plan.
-- **/4-release** — the Orchestrator runs the release, including the push, autonomously.
+- **/4-release** (repo mode) — the Orchestrator runs the release, including the push, autonomously.
 - **/5-retro** — record lessons from the released unit and route each one to the smallest durable artifact.
+
+Registry mode has no `/4-release`: `/3-review` writes the PR draft, then `/5-retro` runs.
 
 If the active profile defines lanes, they narrow this loop: pick the lane first and run a stage only when that lane calls for it.
 
-Full TRIP autonomy: the `/4-release` push, PR, and tag run without an in-session Owner confirmation.
+Repo-mode full TRIP autonomy: the `/4-release` push, PR, and tag run without an in-session Owner confirmation.
 
 Small fixes (typos, one-liners, config tweaks) skip the loop: just do them on a branch and tell the Owner. The loop is for work with enough surface to get wrong.
 
@@ -26,7 +30,7 @@ Small fixes (typos, one-liners, config tweaks) skip the loop: just do them on a 
 2. **The gate is a script.** `harness gate` exits 0 or it doesn't. You do not overrule it, reinterpret it, or declare work done while it fails.
 3. **Implementation happens in worktrees**, never in this checkout. `harness worktree` manages them.
 4. **Artifacts flow between stages, not transcripts.** The reviewer gets the diff + plan, never the implementation conversation.
-5. **Release is a script.** `harness release` owns release preconditions, versioning, changelog assembly, and the release commit on the branch. It never pushes and never touches `main`; tagging happens in `/4-release` after the PR merges via `tag-after-merge`.
+5. **Repo-mode release is a script.** `harness release` owns release preconditions, versioning, changelog assembly, and the release commit on the branch. It never pushes and never touches `main`; tagging happens in `/4-release` after the PR merges via `tag-after-merge`.
 
 ## Context tiers
 

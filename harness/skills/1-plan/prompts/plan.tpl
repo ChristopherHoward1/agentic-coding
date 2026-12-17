@@ -29,6 +29,10 @@ Files NOT to touch:
 
 Release note: {{One line for CHANGELOG.md.}}
 
+Registry mode only: write an imperative title under 70 characters.
+
+PR title: {{Title}}
+
 ## Demonstration
 
 Run real changed behavior on real inputs, not test fixtures; write only under `mktemp -d`. Use `None: <reason>` only for units with no runnable behavior.
