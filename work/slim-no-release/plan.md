@@ -81,7 +81,7 @@ Release note: Registry mode has no release stage: `/3-review` ends by writing th
 
 ## Owner steps after release (not a review criterion)
 
-On the work machine: pull the template, run `harness install`, run `harness register` in each work repo, and confirm the state dir's `CLAUDE.md` imports `profiles/work-slim.md`. Without that import the lanes never load, whatever this unit changes.
+On the work machine: pull the template, run `harness install`, run `harness register` in each work repo, and confirm the state dir's `CLAUDE.md` imports `profiles/work-slim.md`. Without that import the lanes never load, whatever this unit changes. Units already merged there without a `retro.md` will show `/5-retro` in `harness state`; ignore them or write a one-line retro.
 
 ## Demonstration
 
@@ -124,3 +124,5 @@ Owner approval (2026-12-17): approved over the round-1 REVISE with all nine find
 Plan verdict: APPROVE
 
 **Code review round 1:** code-reviewer APPROVE, codex REQUEST CHANGES. Codex HIGH: `state` moved to `/5-retro` as soon as the script wrote `pr.md`, so an interrupted session left an unfinished draft. Fix: the script's Out of scope placeholder marks the draft unfinished, and step 8 replaces it last. The `state` bullet, its criterion and the demonstration are updated to match.
+
+**Code review round 2:** code-reviewer APPROVE, codex REQUEST CHANGES. Two codex HIGHs, both about a session stopping between two steps. The draft marker was replaced before the handoff, and `retro.md` was written before its routings were applied. Fix: reorder the prose so the file that advances `state` is written last in both stages. No script change.
