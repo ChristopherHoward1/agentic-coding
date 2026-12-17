@@ -40,7 +40,7 @@ flowchart TD
     classDef human fill:#e8f0ff,stroke:#3a6ea5,stroke-width:2px,color:#000;
 ```
 
-The five **`/slash`-command stages** are the loop. `{{Hexagons}}` are the **adversarial checkpoints** — an agent whose only job is to try to break the previous agent's work. Blue nodes mark the Owner and the completed release. Everything else is the Orchestrator driving the loop. In repo mode both reviewers must approve; in registry mode review uses only the code-reviewer, and release writes `pr.md` and stops before the Owner or the profile opens the PR. A plan can declare `Stacked on: <parent>` to build on an unmerged unit.
+The diagram shows the repo-mode loop of five **`/slash`-command stages**. `{{Hexagons}}` are the **adversarial checkpoints** — an agent whose only job is to try to break the previous agent's work. Blue nodes mark the Owner and the completed release. Everything else is the Orchestrator driving the loop. In repo mode both reviewers must approve. Registry mode uses only the code-reviewer; `/3-review` writes a titled `pr.md`, then `/5-retro` runs before the Owner or profile opens and merges the PR. Registry mode has no `/4-release` stage. A plan can declare `Stacked on: <parent>` to build on an unmerged unit.
 
 Trivial fixes (typos, one-liners, config tweaks) skip the loop — you just do them on a branch. The loop is for work with enough surface area to get wrong.
 
@@ -78,8 +78,7 @@ It's off by default (`implementer.fan: 1` — byte-for-byte the single-agent pat
 `harness register` keeps harness state in a home-directory state directory, so no harness files are committed to the repo. The `work-slim` profile offers four lanes:
 
 - **Explore:** work in notebooks and write reports without the loop.
-- **Ship:** pass the gate and a fresh review, then self-merge a PR.
-- **Loop:** run the full loop through review for changes that could cost days to get wrong.
+- **Ship:** run plan, implement, review and retro for code PRs; hand the titled draft to the Owner.
 - **Promote:** open one PR from the integration branch to protected `main`, listing each change as `[reviewed]` or `[unreviewed]`.
 
 Set `integration_branch` in `config.yaml` (for example, `dev`) to base unit worktrees and review diffs on that branch. Small PRs can then land there without waiting for protected-branch approval; Promote carries them to `main`.

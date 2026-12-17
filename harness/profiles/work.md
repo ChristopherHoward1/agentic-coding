@@ -15,7 +15,7 @@ implementer:
 ## Adds to the loop
 
 - **Jira:** Jira keys may be recorded as read-only references in `work/<slug>/plan.md`. The loop never creates or mutates Jira issues.
-- **Release:** use the base PR-merge release flow.
+- **Release:** none in registry mode; `/3-review` writes the PR draft.
 
 ## Machine-learning hygiene
 
