@@ -60,3 +60,10 @@ The same filtered command exited 1: both title cases failed on the gate marker.
 `TEST_FILTER="registry release and state flow" bash harness/tests/test-scripts.sh` exited 1: `FAIL: registry release and state flow`.
 
 After adding the no-release assertion to every state read, repeated the empty-retro mutation: the diff again changed `! -s` to `! -f`; the same filtered check exited 1 with `FAIL: registry release and state flow`.
+
+## Review follow-up mutations
+
+- Removed the exact unfinished-placeholder check from `state.sh`; verified its `grep -Fxq` occurrence count was 0. `TEST_FILTER='registry release and state flow' bash harness/tests/test-scripts.sh` failed that case (exit 1).
+- Replaced `plan_section "Release" "$plan" |` with `cat "$plan" |` in the title lookup; verified the replacement occurred once. The same filtered suite failed the flow case on the earlier decoy title (exit 1).
+
+Both mutations were restored.
