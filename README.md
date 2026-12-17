@@ -75,7 +75,7 @@ It's off by default (`implementer.fan: 1` — byte-for-byte the single-agent pat
 
 ## Using it in a shared repo
 
-`harness register` keeps harness state in a home-directory state directory, so no harness files are committed to the repo. The `work-slim` profile offers four lanes:
+`harness register` keeps harness state in a home-directory state directory, so no harness files are committed to the repo. The `work-slim` profile offers three lanes:
 
 - **Explore:** work in notebooks and write reports without the loop.
 - **Ship:** run plan, implement, review and retro for code PRs; hand the titled draft to the Owner.

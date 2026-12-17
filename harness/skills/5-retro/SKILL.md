@@ -22,7 +22,7 @@ Input: a released unit, or in registry mode a unit whose `pr.md` is written; sta
    - `not worth keeping` — say so explicitly, with why.
 4. **Write the retro:** create `work/<slug>/retro.md` on the retro branch. Run `harness cost <slug>` and include its output under `## Cost`; on exit 1 write `No usage found.` instead. The orchestrator row is partial because the ledger is taken mid-retro. "Nothing learned" is a valid lesson.
 5. **Apply every routing on the retro branch.** An unapplied routing means the stage is not done.
-6. **Respect the mechanical file boundary:** the retro branch may only touch `knowledge/`, `PLAN.md`, and `work/<slug>/retro.md`. In registry mode, write any routing that would edit `harness/` in the retro for the Owner to carry to the harness repo. In repo mode, any routing that would edit `harness/` or root `scripts/gate.d/` becomes a `/1-plan` unit named in the retro instead of being applied here.
+6. **Respect the mechanical file boundary:** the retro branch may only touch `knowledge/`, `PLAN.md`, and `work/<slug>/retro.md`. In registry mode, mechanical fixes to the state dir's `scripts/gate.d/` may be applied in place; write any routing that would edit `harness/` in the retro for the Owner to carry to the harness repo. In repo mode, any routing that would edit `harness/` or root `scripts/gate.d/` becomes a `/1-plan` unit named in the retro instead of being applied here.
 7. **Publish for review:** push `wt/retro-<slug>` and open a PR to `main`.
 8. **Clean up after merge:** run `harness worktree remove retro-<slug>` after the PR merges.
 

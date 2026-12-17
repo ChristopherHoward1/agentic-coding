@@ -346,8 +346,8 @@ registry_release() {
   check_clean_worktree "$wt" "$branch"
   [[ $(git -C "$wt" rev-parse HEAD) == "$reviewed" ]] || die "$branch moved after review; re-run /3-review"
   note=$(extract_release_note "$plan")
-  title=$(sed -n -E 's/^PR title:[[:space:]]*//p' "$plan" | head -n 1)
-  [[ -n "$title" && "$title" =~ [^[:space:]] ]] || die "$plan is missing a PR title: line; add PR title: <title> to the Release section and re-run"
+  title=$(plan_section "Release" "$plan" | sed -n -E 's/^\**PR title:\**[[:space:]]*//p' | head -n 1)
+  [[ -n "$title" && "$title" =~ [^[:space:]] && "$title" != \{\{* ]] || die "$plan is missing a PR title: line; add PR title: <title> to the Release section and re-run"
   git fetch origin "${base#origin/}" || die "cannot fetch $base"
   git merge-base --is-ancestor "$base" "$branch" || die "$branch is not based on $base; rebase onto $base, then re-run /3-review"
   (cd "$wt" && bash "$HERE/gate.sh") || die "harness gate failed"

@@ -15,13 +15,13 @@ The `work` profile's **S3 write discipline**, **Snowflake** and **Gate** section
 
 `<integration>` means the configured `integration_branch` value. Units and ad hoc work land on `integration_branch` only through PRs, never direct pushes; `main` changes only through Promote.
 
-Bitbucket PRs are created and merged in the UI by the Owner. Claude never creates, approves or merges one. Claude pushes the source branch, writes the draft to `$(harness project)/work/<slug>/pr.md` (see **PR description**), and hands the Owner the source branch, the destination, the title and the description, each in its own copy-ready block. Before the Owner merges, Claude checks that `git rev-parse origin/<branch>` still equals the SHA recorded in the draft. The Owner merges with a merge commit, never squash.
+Bitbucket PRs are created and merged in the UI by the Owner. Claude never creates, approves or merges one. Claude pushes the source branch, writes the draft to `$(harness project)/work/<slug>/pr.md` (see **PR description**), and hands the Owner the source branch, the destination, the title and the description, each in its own copy-ready block. Before the Owner merges, Claude runs `git fetch origin` and checks that `git rev-parse origin/<branch>` still equals the draft’s `Reviewed-SHA` or `Head-SHA`. The Owner merges with a merge commit, never squash.
 
 ## Lanes
 
 Pick the lightest lane that fits. When unsure, say which lane and why in one line before starting.
 
-1. **Explore** — no loop, no review. Query, plot, fit and compare in notebooks under `notebooks/<initials>/`, on a branch from `origin/<integration>`; never use a `wt/` branch name. Draft a PR for keepers; it needs no review. Write findings to `reports/<topic>.md`:
+1. **Explore** — no loop, no review. Query, plot, fit and compare in notebooks under `notebooks/<initials>/`, on a branch from `origin/<integration>`; never use a `wt/` branch name. Draft a PR for keepers; it needs no review and ends with `Head-SHA: <pushed sha>`. Write findings to `reports/<topic>.md`:
    - **Question**, and the decision it informs.
    - **Data** — source, S3 path and partition, row counts, filters.
    - **Method** — what was fit or computed, and against what baseline.
@@ -36,7 +36,7 @@ Pick the lightest lane that fits. When unsure, say which lane and why in one lin
 
 2. **Ship** — every code change that reaches a PR. Move code a person or later run depends on out of the notebook into a `.py` module with tests, using `harness worktree add <slug>`. Run `/1-plan` → `/2-implement` → `/3-review` → `/5-retro`. There is no release stage: no `/4-release`, VERSION, CHANGELOG or tag. Rewrite the draft for a teammate (see **PR description**), then hand it to the Owner against the integration branch.
 
-   Constitution small fixes (typos, one-liners, config tweaks) skip the loop. Run the gate and hand the Owner a titled, unreviewed PR draft.
+   Constitution small fixes (typos, one-liners, config tweaks) skip the loop. Run the gate and hand the Owner a titled, unreviewed PR draft ending with `Head-SHA: <pushed sha>`.
 
    Squash and rebase merges rewrite the SHA, so `harness state` cannot report done.
 
@@ -66,7 +66,8 @@ Title: <title>
             what ran and passed; for model/data changes, EVAL_METRIC before → after and the data partition
 ## Out of scope
 
-Reviewed-SHA: <sha>          (reviewed PRs only)
+Reviewed-SHA: <sha>          (reviewed PRs)
+Head-SHA: <pushed sha>       (unreviewed PRs; in place of Reviewed-SHA)
 ```
 
 A Promote PR merges many changes at once, often for an approver who knows git least, so it must stand on its own:
