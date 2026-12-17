@@ -1,6 +1,6 @@
 # Registry mode drops the release stage; PR drafts carry a title
 
-**Slug:** slim-no-release · **Date:** 2026-12-17 · **Status:** approved
+**Slug:** slim-no-release · **Date:** 2026-12-17 · **Status:** implemented
 
 ## Goal
 
@@ -130,3 +130,8 @@ Plan verdict: APPROVE
 **Code review round 3:** code-reviewer APPROVE, codex REQUEST CHANGES. Codex HIGH: resuming at step 8 skips step 7's ARCHI heal, so `harness release` refuses a stale `ARCHI.md` and every later session repeats it. Fix: resume at step 7, and step 8 heals a stale `ARCHI.md` before one re-run. Two LOW wording fixes from #116 in `work-slim.md` go in the same pass.
 
 Owner approval (2026-12-17): a fourth review round past the 3-round cap, and release if both reviewers approve.
+
+**Code review round 4:** both reviewers APPROVE. One MEDIUM and two LOW findings are in `deferrals.md`.
+
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE
