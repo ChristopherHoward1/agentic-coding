@@ -22,7 +22,7 @@ Keyed on registry mode, not on the profile. Registry mode already has no version
 
 - **`harness/scripts/release.sh`, `registry_release`:** read one line `PR title: <title>` from the plan, the same way `extract_release_note` reads the release note. Refuse when it is missing or empty, before the fetch and the gate, with a message containing `missing a PR title: line` that also says the fix: add `PR title: <title>` to the plan's Release section and re-run. Plans already approved at work lack the line; no re-review is needed, because a registry plan isn't in the reviewed commit. Write `Title: <title>` and a blank line above `## What`. Everything else in the registry path is unchanged. The script keeps its name: it's the deterministic PR-draft writer, called by `/3-review`. Repo mode never reads the line.
 - **`harness/scripts/state.sh`, registry branch, after review approval:**
-  - `pr.md` missing or its SHA differs from the plan's → `stage: pr`, `next_action: write the PR draft (/3-review step 8)`. It must differ from the plain `/3-review` that means "needs review", or a cold session restarts an approved review.
+  - `pr.md` missing, its SHA differs from the plan's, or it still has the script's `_Fill in before opening the PR._` line → `stage: pr`, `next_action: write the PR draft (/3-review step 8)`. It must differ from the plain `/3-review` that means "needs review", or a cold session restarts an approved review.
   - otherwise `retro.md` missing or empty → `stage: retro`, `next_action: /5-retro`
   - otherwise not merged → `stage: pr`, `next_action: merge the PR (work/<slug>/pr.md)`
   - otherwise `done` / `none`
@@ -68,7 +68,7 @@ Files to modify:
 - [ ] In a registry fixture, `harness release demo` writes a `pr.md` whose first line is `Title: <the plan's PR title>`, whose second line is blank, and whose last line is still `Reviewed-SHA: <sha>`.
 - [ ] A plan with no `PR title:` line, or an empty one, makes `harness release` exit non-zero with `missing a PR title: line`, write no `pr.md`, and not run the gate (the fixture's gate marker is absent).
 - [ ] Repo-mode release succeeds on a plan without a `PR title:` line (existing cases stay green, unedited).
-- [ ] For an approved registry unit, `harness state` reports in order: `pr` + `write the PR draft (/3-review step 8)`; `retro` + `/5-retro` once `pr.md` matches; `pr` + `merge the PR (work/demo/pr.md)` once `retro.md` is non-empty; `done` once the SHA is in the integration ref. An empty `retro.md` still reports `/5-retro`. The suite asserts that none of these outputs contains `/4-release`.
+- [ ] For an approved registry unit, `harness state` reports in order: `pr` + `write the PR draft (/3-review step 8)`; the same while `pr.md` still has the `_Fill in before opening the PR._` line; `retro` + `/5-retro` once `pr.md` matches and is filled in; `pr` + `merge the PR (work/demo/pr.md)` once `retro.md` is non-empty; `done` once the SHA is in the integration ref. An empty `retro.md` still reports `/5-retro`. The suite asserts that none of these outputs contains `/4-release`.
 - [ ] Repo-mode `harness state` cases are unedited and pass.
 - [ ] `grep -nE '^[0-9]+\. \*\*' harness/profiles/work-slim.md` returns exactly Explore, Ship and Promote.
 - [ ] Every hit of `grep -rnE '4-release|harness release' harness/CONSTITUTION.md harness/skills harness/profiles` is scoped to repo mode, says registry mode doesn't run the stage, or is `/3-review` step 8's `harness release` call.
@@ -109,10 +109,12 @@ bash "$H" state demo | tail -n 1
 bash "$H" release demo >/dev/null 2>&1
 head -n 3 "$S/work/demo/pr.md"
 bash "$H" state demo | tail -n 1
+sed -i.bak 's/^_Fill in before opening the PR\._$/Nothing else./' "$S/work/demo/pr.md"
+bash "$H" state demo | tail -n 1
 echo learned >"$S/work/demo/retro.md"
 bash "$H" state demo | tail -n 1
 ```
-Expected: a `missing a PR title: line` refusal with `refused exit=1`, `next_action: write the PR draft (/3-review step 8)`, then `Title: Print more output from ok.sh`, a blank line and `## What`, then `next_action: /5-retro`, then `next_action: merge the PR (work/demo/pr.md)`.
+Expected: a `missing a PR title: line` refusal with `refused exit=1`, `next_action: write the PR draft (/3-review step 8)`, then `Title: Print more output from ok.sh`, a blank line and `## What`, then the same draft action while the draft is unfinished, then `next_action: /5-retro`, then `next_action: merge the PR (work/demo/pr.md)`.
 
 ## Review
 
@@ -120,3 +122,5 @@ Expected: a `missing a PR title: line` refusal with `refused exit=1`, `next_acti
 
 Owner approval (2026-12-17): approved over the round-1 REVISE with all nine findings applied, including registry-wide scope, the small-fix exemption, and release to `main` and the public template.
 Plan verdict: APPROVE
+
+**Code review round 1:** code-reviewer APPROVE, codex REQUEST CHANGES. Codex HIGH: `state` moved to `/5-retro` as soon as the script wrote `pr.md`, so an interrupted session left an unfinished draft. Fix: the script's Out of scope placeholder marks the draft unfinished, and step 8 replaces it last. The `state` bullet, its criterion and the demonstration are updated to match.
