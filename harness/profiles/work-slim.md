@@ -15,7 +15,7 @@ The `work` profile's **S3 write discipline**, **Snowflake** and **Gate** section
 
 `<integration>` means the configured `integration_branch` value. Units and ad hoc work land on `integration_branch` only through PRs, never direct pushes; `main` changes only through Promote.
 
-Bitbucket PRs are created and merged in the UI by the Owner. Claude never creates, approves or merges one. Claude pushes the source branch, writes the draft to `$(harness project)/work/<slug>/pr.md` (see **PR description**), and hands the Owner the source branch, the destination, the title and the description, each in its own copy-ready block. Before the Owner merges, Claude runs `git fetch origin` and checks that `git rev-parse origin/<branch>` still equals the draft’s `Reviewed-SHA` or `Head-SHA`. The Owner merges with a merge commit, never squash.
+Bitbucket PRs are created and merged in the UI by the Owner. Claude never creates, approves or merges one. Claude pushes the source branch, writes the draft to `$(harness project)/work/<slug>/pr.md` (see **PR description**), and hands the Owner the source branch, the destination, the title and the description, each in its own copy-ready block. Before the Owner merges, Claude runs `git fetch origin` and checks that `git rev-parse origin/<branch>` still equals the draft’s `Reviewed-SHA`, `Head-SHA`, or `Promote-SHA`. The Owner merges with a merge commit, never squash.
 
 ## Lanes
 
@@ -73,7 +73,7 @@ Head-SHA: <pushed sha>       (unreviewed PRs; in place of Reviewed-SHA)
 A Promote PR merges many changes at once, often for an approver who knows git least, so it must stand on its own:
 
 ```
-Title: Promote dev to main: <main theme> (<n> PRs)
+Title: Promote <integration> to main: <main theme> (<n> PRs)
 
 ## Summary         2–4 bullets: what changes for anyone using main (outputs, models, data, behaviour), grouped by theme, not by PR
 ## Action needed   anything to do or watch after merge: schema or data-contract changes, new config, reruns; "None" if none
@@ -88,4 +88,4 @@ Keep notebooks and reports out of code PRs unless the PR is the report.
 
 ## Lessons
 
-Run `/5-retro` after the PR draft. When the same thing goes wrong twice, add one line to `PLAN.md → Decisions`.
+Run `/5-retro` after handing over and completing the PR draft; apply all routings before writing `retro.md`. When the same thing goes wrong twice, add one line to `PLAN.md → Decisions`.
