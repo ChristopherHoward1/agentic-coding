@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.12.1] - 2026-12-17
+
+- Registry mode has no release stage: `/3-review` ends by writing the PR draft and `/5-retro` follows; `pr.md` opens with a `Title:` line taken from the plan's new `PR title:` line, and `harness release` refuses without it; `work-slim` runs every code PR through plan, implement, review and retro, uses `dev` as its integration branch, and leaves Bitbucket PR creation and merging to the Owner.
+- Confirm-delta: none
+
 ## [2026.12.0] - 2026-12-02
 
 - A registered project's generated `CLAUDE.md` now imports its active profile, so lane rules survive `/clear` (every registered project's hot tier grows by its profile). `harness register` with no arguments re-registers an existing entry; run it once in each registered project to pick up the import. `/1-plan`, `/2-implement` and `/4-release` stop outside a profile's Loop lane.
