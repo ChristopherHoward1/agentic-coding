@@ -346,7 +346,14 @@ registry_release() {
   check_clean_worktree "$wt" "$branch"
   [[ $(git -C "$wt" rev-parse HEAD) == "$reviewed" ]] || die "$branch moved after review; re-run /3-review"
   note=$(extract_release_note "$plan")
-  title=$(plan_section "Release" "$plan" | sed -n -E 's/^\**PR title:\**[[:space:]]*//p' | head -n 1)
+  title=$(plan_section "Release" "$plan" | awk '
+    fence != "" {
+      if (index($0, fence) == 1 && substr($0, length(fence) + 1) ~ ("^[" substr(fence, 1, 1) "]*[[:space:]]*$")) fence = ""
+      next
+    }
+    match($0, /^(```+|~~~+)/) { fence = substr($0, 1, RLENGTH); next }
+    { print }
+  ' | sed -n -E 's/^\**PR title:\**[[:space:]]*//p' | head -n 1)
   [[ -n "$title" && "$title" =~ [^[:space:]] && "$title" != \{\{* ]] || die "$plan is missing a PR title: line; add PR title: <title> to the Release section and re-run"
   git fetch origin "${base#origin/}" || die "cannot fetch $base"
   git merge-base --is-ancestor "$base" "$branch" || die "$branch is not based on $base; rebase onto $base, then re-run /3-review"

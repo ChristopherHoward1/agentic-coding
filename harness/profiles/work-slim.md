@@ -15,7 +15,7 @@ The `work` profile's **S3 write discipline**, **Snowflake** and **Gate** section
 
 `<integration>` means the configured `integration_branch` value. Units and ad hoc work land on `integration_branch` only through PRs, never direct pushes; `main` changes only through Promote.
 
-Bitbucket PRs are created and merged in the UI by the Owner. Claude never creates, approves or merges one. Claude pushes the source branch, writes the draft to `$(harness project)/work/<slug>/pr.md` (see **PR description**), and hands the Owner the source branch, the destination, the title and the description, each in its own copy-ready block. Before the Owner merges, Claude runs `git fetch origin` and checks that `git rev-parse origin/<branch>` still equals the draft’s `Reviewed-SHA`, `Head-SHA`, or `Promote-SHA`. The Owner merges with a merge commit, never squash.
+Bitbucket PRs are created and merged in the UI by the Owner. Claude never creates, approves or merges one. Claude pushes the source branch, writes the draft to `$(harness project)/work/<slug>/pr.md` (see **PR description**), and hands the Owner the source branch, the destination, the title and the description, each in its own copy-ready block. Before the Owner merges, Claude runs `git fetch origin` and checks that `git rev-parse origin/<branch>` still equals the draft’s `Reviewed-SHA`, `Head-SHA`, or `Promote-SHA`. At handoff, tell the Owner to check before merging that the draft’s `Reviewed-SHA`, `Head-SHA` or `Promote-SHA` starts with the PR’s source commit hash. The Owner merges with a merge commit, never squash.
 
 ## Lanes
 

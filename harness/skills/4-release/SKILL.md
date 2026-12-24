@@ -20,7 +20,8 @@ Registry mode has no release stage: stop and point to `/3-review` step 8.
    Use only the rebase strategy, never a merge commit or squash: `tag-after-merge` needs the `Release v<version>` commit at `origin/main`'s tip.
    After the PR merges, run `harness release tag-after-merge <slug>`. If it exits non-zero, report the output and stop. If it succeeds, run `git push origin v<version>`.
 5. **Refresh after the release:** check each primary-checkout untracked `work/<slug>/` copy against `origin/main`, delete matching copies, then run `git pull --ff-only`, followed by `harness install`.
-   If `scripts/publish.sh` exists, confirm `HEAD` carries `v<version>`, then run `bash scripts/publish.sh`.
+   If `scripts/publish.sh` exists, run `bash scripts/publish.sh`.
+   - Non-zero → report the output and stop.
    - `up to date` → nothing to do.
    - A printed branch → work from the printed clone so `gh` resolves the template repo. Push the printed branch with `--force-with-lease` so a retry replaces an earlier failed attempt, then run `gh pr create` against `main`. Use `gh pr list` / `gh pr close` to close any older open `template-sync/*` PR as superseded. Merge the open sync PR with `gh pr merge --rebase` (full TRIP); the public repo has no CI.
 6. **Invoke `/5-retro`** for the released unit. After its checks pass, merge its PR with the same rebase strategy and rules as step 4.
