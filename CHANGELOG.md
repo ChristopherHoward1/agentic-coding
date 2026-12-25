@@ -1,6 +1,11 @@
 # Changelog
 
 All notable changes to this project are documented in this file.
+## [2026.12.2] - 2026-12-24
+
+- Registry `harness release` ignores fenced `PR title:` examples; `work-slim` handoffs remind the Owner to compare the PR's source commit with the draft's SHA; `/4-release` step 5 drops the manual tag check, which `publish.sh` already enforces; ships #119 (`/docs` follows the profile's PR rules and never merges in `work-slim`).
+- Confirm-delta: none
+
 ## [2026.12.1] - 2026-12-17
 
 - Registry mode has no release stage: `/3-review` ends by writing the PR draft and `/5-retro` follows; `pr.md` opens with a `Title:` line taken from the plan's new `PR title:` line, and `harness release` refuses without it; `work-slim` runs every code PR through plan, implement, review and retro, uses `dev` as its integration branch, and leaves Bitbucket PR creation and merging to the Owner.
