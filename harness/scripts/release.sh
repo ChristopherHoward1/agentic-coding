@@ -65,16 +65,31 @@ next_version() {
   fi
 }
 
-# Prints the body of a plan's "## <title>" section. Headings inside ``` or ~~~
-# fences don't count, matching demo.sh's fence rule.
-plan_section() {
-  awk -v title="$1" '
-    fence != "" {
-      if (index($0, fence) == 1 && substr($0, length(fence) + 1) ~ ("^[" substr(fence, 1, 1) "]*[[:space:]]*$")) fence = ""
-      if (on) print
-      next
+# Shared by section extraction and title filtering. Return true for fence lines
+# and their contents, including the closing fence.
+fence_rule='
+  function fenced(line, opening, rest) {
+    if (fence != "") {
+      rest = line
+      sub(/^ ? ? ?/, "", rest)
+      if (index(rest, fence) == 1 && substr(rest, length(fence) + 1) ~ ("^[" substr(fence, 1, 1) "]*[[:space:]]*$")) fence = ""
+      return 1
     }
-    match($0, /^(```+|~~~+)/) { fence = substr($0, 1, RLENGTH); if (on) print; next }
+    if (match(line, /^ ? ? ?(```+|~~~+)/)) {
+      opening = substr(line, 1, RLENGTH)
+      sub(/^ */, "", opening)
+      fence = opening
+      return 1
+    }
+    return 0
+  }
+'
+
+# Prints the body of a plan's "## <title>" section. Headings inside fences
+# don't count; fences follow CommonMark's 0–3 space indentation.
+plan_section() {
+  awk -v title="$1" "$fence_rule"'
+    fenced($0) { if (on) print; next }
     !on && $0 ~ ("^## " title "[[:space:]]*$") { on = 1; next }
     on && /^## / { exit }
     on { print }
@@ -346,13 +361,8 @@ registry_release() {
   check_clean_worktree "$wt" "$branch"
   [[ $(git -C "$wt" rev-parse HEAD) == "$reviewed" ]] || die "$branch moved after review; re-run /3-review"
   note=$(extract_release_note "$plan")
-  title=$(plan_section "Release" "$plan" | awk '
-    fence != "" {
-      if (index($0, fence) == 1 && substr($0, length(fence) + 1) ~ ("^[" substr(fence, 1, 1) "]*[[:space:]]*$")) fence = ""
-      next
-    }
-    match($0, /^(```+|~~~+)/) { fence = substr($0, 1, RLENGTH); next }
-    { print }
+  title=$(plan_section "Release" "$plan" | awk "$fence_rule"'
+    !fenced($0) { print }
   ' | sed -n -E 's/^\**PR title:\**[[:space:]]*//p' | head -n 1)
   [[ -n "$title" && "$title" =~ [^[:space:]] && "$title" != \{\{* ]] || die "$plan is missing a PR title: line; add PR title: <title> to the Release section and re-run"
   git fetch origin "${base#origin/}" || die "cannot fetch $base"

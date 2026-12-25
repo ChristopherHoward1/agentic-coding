@@ -2833,6 +2833,16 @@ Stacked on: parent
 PR title: Fenced\
 ```
 ' "$S/work/demo/plan.md" ;;
+    indented-fenced-title) sed -i.bak '/^Release note:/a\
+  ```\
+PR title: Fenced\
+  ```
+' "$S/work/demo/plan.md" ;;
+    tilde-fenced-title) sed -i.bak '/^Release note:/a\
+~~~\
+PR title: Fenced\
+~~~
+' "$S/work/demo/plan.md" ;;
     bold-title) sed -i.bak 's/^PR title: Improve demo/**PR title:** Improve demo/' "$S/work/demo/plan.md" ;;
     no-note) sed -i.bak '/^Release note:/d' "$S/work/demo/plan.md" ;;
     missing-dev) printf 'integration_branch: dev\n' >>"$S/config.yaml" ;;
@@ -2843,7 +2853,7 @@ PR title: Fenced\
     gate-commit) printf 'git -c user.name=t -c user.email=t@t commit --allow-empty -qm gate\n' >>"$S/scripts/gate.d/marker.sh" ;;
     gate-untracked) echo 'touch gate-untracked' >>"$S/scripts/gate.d/marker.sh" ;;
   esac
-  if [[ $scenario == bold-title || $scenario == fenced-title ]]; then
+  if [[ $scenario == bold-title || $scenario == fenced-title || $scenario == indented-fenced-title || $scenario == tilde-fenced-title ]]; then
     registry_run release demo >"$REG/out" 2>&1 || return 1
     [[ $(head -n 1 "$S/work/demo/pr.md") == "Title: Improve demo" ]] || return 1
     return
@@ -2875,7 +2885,7 @@ for spec in \
   'misplaced-sha|exactly one Reviewed-SHA line after the code-review verdict' \
   'moved|moved after review; re-run /3-review' 'dirty|has unstaged changes' \
   'base|is not based on origin/dev' 'stacked|stacked on' \
-  'no-title|missing a PR title: line' 'empty-title|missing a PR title: line' 'template-title|missing a PR title: line' 'bold-title|unused' 'fenced-title|unused' 'fenced-only-title|missing a PR title: line' \
+  'no-title|missing a PR title: line' 'empty-title|missing a PR title: line' 'template-title|missing a PR title: line' 'bold-title|unused' 'fenced-title|unused' 'indented-fenced-title|unused' 'tilde-fenced-title|unused' 'fenced-only-title|missing a PR title: line' \
   'no-note|missing a Release note: line' 'missing-dev|integration_branch dev has no origin/dev ref' \
   'confirm|--confirm-delta is repo-mode only' 'gate-fail|harness gate failed' \
   'stale-archi|ARCHI.md is stale' 'missing-archi|ARCHI.md is stale' \
