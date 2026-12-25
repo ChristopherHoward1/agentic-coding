@@ -1,0 +1,3 @@
+- **HIGH — Indented Markdown fences still allow example titles to be selected.** In [release.sh](/Users/cboyfly/Documents/repos/agentic-coding/harness/scripts/release.sh:354), the opening-fence match requires the fence to begin in column 1. Markdown also permits fences indented by up to three spaces. For example, a Release section containing `  ````, followed by `PR title: Fenced` and `  ````, then the real title, will still select `Fenced`. This violates the requirement that a fenced title never be read. Recognize valid indentation in both the section parser and the title filter, and cover it with a release test.
+
+Codex verdict: REQUEST CHANGES
