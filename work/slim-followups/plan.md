@@ -1,6 +1,6 @@
 # slim-followups: fenced PR titles, pre-merge SHA reminder, release #119
 
-**Slug:** slim-followups · **Date:** 2026-12-24 · **Status:** approved
+**Slug:** slim-followups · **Date:** 2026-12-24 · **Status:** implemented
 
 ## Goal
 
@@ -96,3 +96,8 @@ Round 2 (plan-reviewer): REVISE, 6 findings, all applied. The SHA prefix check n
 
 Owner approval (2026-12-24): approved over round 2's REVISE; all findings were applied and were wording-level, so no third round.
 Plan verdict: APPROVE
+
+Code review round 1: code-reviewer APPROVE (3 LOWs). Codex REQUEST CHANGES, one HIGH: fences indented by up to three spaces still let an example title through. Fixed in followup 1: `release.sh` defines one fence rule shared by `plan_section` and the title filter, accepting 0–3 space indentation, with `indented-fenced-title` and `tilde-fenced-title` tests (mutations recorded in `notes.md`). This also closed both round-1 LOWs about the copied rule and the missing `~~~` test.
+Code review round 2: both APPROVE. Open LOWs, not blocking: `/docs` step 4's condition ("if the profile says who opens and merges PRs") is broader than its action (from #119); an info string containing backticks is still treated as an opening fence (unchanged); `demo.sh` still reads only column-1 fences, while `plan_section` now accepts indented ones.
+Code-review verdict: APPROVE
+Codex-review verdict: APPROVE
